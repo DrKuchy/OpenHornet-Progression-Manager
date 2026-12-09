@@ -84,3 +84,27 @@
 .three-d-wrap.compact .three-d-block{min-height:70px}
 .task-count{align-self:center}
 @media(max-width:650px){.three-d-scene{grid-template-columns:1fr;gap:15px;padding:17px}.three-d-toolbar{align-items:flex-start;flex-direction:column}.dashboard-3d-heading{align-items:flex-start;flex-direction:column}.dashboard-3d-heading h3{margin-bottom:0}}
+
+/* Real CAD assembly editor */
+.assembly-workspace{display:grid;gap:12px}
+.assembly-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.assembly-toolbar>button{background:#24343e;border:1px solid #40525e;color:#dbe4e9;border-radius:5px;padding:8px 11px;font-size:10px}
+.assembly-toolbar>button:disabled{opacity:.45;cursor:not-allowed}
+.assembly-toolbar>span{margin-left:auto;color:#8fa0aa;font:10px 'IBM Plex Mono'}
+.assembly-modes{display:flex;gap:5px}
+.assembly-modes button{background:#111c24;border:1px solid #3a4b56;color:#aab9c1;border-radius:5px;padding:8px 12px;font-size:10px}
+.assembly-modes button.active{background:#2c493d;border-color:#659274;color:#e0f0e5}
+.assembly-layout{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:570px;border:1px solid #2b3b46;border-radius:8px;overflow:hidden;background:#111a22}
+.assembly-parts{display:flex;flex-direction:column;gap:7px;padding:15px;background:#17232d;border-right:1px solid #2b3b46;min-width:0}
+.assembly-parts strong{font-size:12px;margin-bottom:5px}
+.assembly-parts button{padding:9px 10px;text-align:left;background:#1d2b34;border:1px solid #344650;border-radius:5px;color:#cbd7dd;font-size:10px;overflow-wrap:anywhere}
+.assembly-parts button.selected{background:#294439;border-color:#659274;color:#e4f2e8}
+.assembly-parts p,.assembly-parts small{color:#8fa0aa;font-size:9px;line-height:1.55}
+.assembly-parts small{margin-top:auto}
+.assembly-viewport{position:relative;min-width:0;min-height:570px;overflow:hidden}
+.assembly-viewport canvas{display:block;width:100%;height:100%;outline:none}
+.assembly-empty{position:absolute;inset:0;display:grid;place-items:center;padding:35px;text-align:center;color:#91a5af;font-size:12px;pointer-events:none}
+.assembly-status{color:#91bea0;font:10px 'IBM Plex Mono';padding:9px 11px;background:#1b2c29;border:1px solid #355847;border-radius:5px}
+.assembly-errors{padding:10px 12px;background:#382b2b;border:1px solid #704747;border-radius:5px;color:#e3b2b2;font-size:10px;display:grid;gap:5px}
+.assembly-note{font-size:10px;line-height:1.65;color:#8fa0aa;margin:0}
+@media(max-width:750px){.assembly-layout{grid-template-columns:1fr}.assembly-parts{border-right:0;border-bottom:1px solid #2b3b46;max-height:180px;overflow:auto}.assembly-viewport,.assembly-layout{min-height:440px}.assembly-viewport{min-height:440px}.assembly-toolbar>span{margin-left:0}}
