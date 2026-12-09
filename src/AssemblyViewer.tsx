@@ -173,18 +173,28 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
     scene.add(axes);
     const gizmo = new TransformControls(camera, renderer.domElement);
     gizmo.setMode(mode);
-    gizmo.addEventListener("dragging-changed", event => { orbit.enabled = !event.value; });
+    let pendingTransform: AssemblyTransform | null = null;
+    let pendingId = "";
+    gizmo.addEventListener("dragging-changed", event => {
+      orbit.enabled = !event.value;
+      if (!event.value && pendingTransform && pendingId) {
+        const next = { ...transformsRef.current, [pendingId]: pendingTransform };
+        transformsRef.current = next;
+        onTransformsChangeRef.current(next);
+        pendingTransform = null;
+        pendingId = "";
+      }
+    });
     gizmo.addEventListener("objectChange", () => {
       const object = gizmo.object;
       const id = selectedRef.current;
       if (!object || !id) return;
-      const next = { ...transformsRef.current, [id]: {
-        position: [object.position.x, object.position.y, object.position.z] as [number, number, number],
-        rotation: [object.rotation.x, object.rotation.y, object.rotation.z] as [number, number, number],
-        scale: [object.scale.x, object.scale.y, object.scale.z] as [number, number, number]
-      }};
-      transformsRef.current = next;
-      onTransformsChangeRef.current(next);
+      pendingId = id;
+      pendingTransform = {
+        position: [object.position.x, object.position.y, object.position.z],
+        rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
+        scale: [object.scale.x, object.scale.y, object.scale.z]
+      };
     });
     transformRef.current = gizmo;
     scene.add(gizmo.getHelper());
