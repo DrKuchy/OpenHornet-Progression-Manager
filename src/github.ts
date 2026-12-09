@@ -9,7 +9,7 @@ async function api(url: string, token?: string, init: RequestInit = {}) {
 export async function loadProject(config: GitHubConfig): Promise<ProjectData | null> {
   const url = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${path}?ref=${encodeURIComponent(config.branch)}`;
   try {
-    const file = await api(url);
+    const file = await api(url, config.token);
     const bytes = Uint8Array.from(atob(file.content.replace(/\n/g,"")), c => c.charCodeAt(0));
     return JSON.parse(new TextDecoder().decode(bytes)) as ProjectData;
   } catch (e) { if (e instanceof Error && e.message.includes("404")) return null; throw e; }
