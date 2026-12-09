@@ -1,0 +1,364 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import OcctJS from "@tx-code/occt-js";
+import occtWasmUrl from "@tx-code/occt-js/dist/occt-js.wasm?url";
+import { getCadFiles, type StoredCadAsset } from "./assemblyStorage";
+import type { AssemblyTransform, Material } from "./types";
+
+type Props = {
+  projectId: string;
+  materials: Material[];
+  transforms: Record<string, AssemblyTransform>;
+  onTransformsChange: (transforms: Record<string, AssemblyTransform>) => void;
+};
+type LoadedPart = { id: string; name: string; object: THREE.Group };
+
+const CAD_EXTENSIONS = new Set(["step", "stp", "iges", "igs", "stl", "obj", "glb", "gltf"]);
+const identity = (): AssemblyTransform => ({ position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] });
+
+function applyStoredTransform(object: THREE.Object3D, transform?: AssemblyTransform) {
+  const value = transform || identity();
+  object.position.set(...value.position);
+  object.rotation.set(...value.rotation);
+  object.scale.set(...value.scale);
+}
+
+function meshFromGeometry(source: any, materials: any[] = []) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = source.positions || source.attributes?.position?.array;
+  const normals = source.normals || source.attributes?.normal?.array;
+  const indices = source.indices || source.index?.array;
+  if (!positions?.length) return null;
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  if (normals?.length) geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  if (indices?.length) geometry.setIndex(Array.from(indices));
+  if (!normals?.length) geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  const sourceColor = source.color || materials[source.materialIndex]?.color;
+  const color = Array.isArray(sourceColor)
+    ? new THREE.Color(sourceColor[0], sourceColor[1], sourceColor[2])
+    : sourceColor && typeof sourceColor === "object"
+      ? new THREE.Color(sourceColor.r ?? 0.72, sourceColor.g ?? 0.76, sourceColor.b ?? 0.8)
+      : new THREE.Color(0.68, 0.74, 0.79);
+  const material = new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.48, side: THREE.DoubleSide });
+  return new THREE.Mesh(geometry, material);
+}
+
+function makeOcctNode(node: any, geometries: any[], materials: any[]): THREE.Group {
+  const group = new THREE.Group();
+  group.name = node.name || "CAD component";
+  if (Array.isArray(node.transform) && node.transform.length === 16) {
+    group.matrix.fromArray(node.transform);
+    group.matrixAutoUpdate = false;
+  }
+  for (const meshIndex of node.meshes || []) {
+    const mesh = meshFromGeometry(geometries[meshIndex], materials);
+    if (mesh) group.add(mesh);
+  }
+  for (const child of node.children || []) group.add(makeOcctNode(child, geometries, materials));
+  return group;
+}
+
+async function parseAsset(asset: StoredCadAsset, occt: any): Promise<THREE.Group> {
+  const extension = asset.name.split(".").pop()?.toLowerCase() || "";
+  const buffer = await asset.blob.arrayBuffer();
+  if (["step", "stp", "iges", "igs"].includes(extension)) {
+    const format = ["step", "stp"].includes(extension) ? "step" : "iges";
+    const result = occt.ReadFile(format, new Uint8Array(buffer), {
+      rootMode: "multiple-shapes",
+      linearUnit: "millimeter",
+      linearDeflectionType: "bounding_box_ratio",
+      linearDeflection: 0.0015,
+      angularDeflection: 0.5,
+      readNames: true,
+      colorMode: "source"
+    });
+    if (!result?.success) throw new Error("OpenCascade could not read this " + format.toUpperCase() + " file.");
+    const root = new THREE.Group();
+    root.name = asset.name;
+    const geometries = result.geometries || [];
+    const materials = result.materials || [];
+    if (Array.isArray(result.rootNodes) && result.rootNodes.length) {
+      for (const node of result.rootNodes) root.add(makeOcctNode(node, geometries, materials));
+    } else {
+      for (const geometry of geometries) {
+        const mesh = meshFromGeometry(geometry, materials);
+        if (mesh) root.add(mesh);
+      }
+    }
+    return root;
+  }
+  if (extension === "stl") {
+    const geometry = new STLLoader().parse(buffer);
+    geometry.computeVertexNormals();
+    const root = new THREE.Group();
+    root.name = asset.name;
+    root.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xb9c6ce, metalness: 0.3, roughness: 0.5 })));
+    return root;
+  }
+  if (extension === "obj") {
+    const root = new OBJLoader().parse(await asset.blob.text());
+    root.name = asset.name;
+    root.traverse(child => {
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.material) mesh.material = new THREE.MeshStandardMaterial({ color: 0xb9c6ce, metalness: 0.25, roughness: 0.55 });
+      }
+    });
+    return root;
+  }
+  if (extension === "glb" || extension === "gltf") {
+    const loader = new GLTFLoader();
+    const gltf = await new Promise<any>((resolve, reject) => loader.parse(buffer, "", resolve, reject));
+    gltf.scene.name = asset.name;
+    return gltf.scene as THREE.Group;
+  }
+  throw new Error("Unsupported CAD format: " + extension);
+}
+
+export default function AssemblyViewer({ projectId, materials, transforms, onTransformsChange }: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const transformRef = useRef<TransformControls | null>(null);
+  const orbitRef = useRef<OrbitControls | null>(null);
+  const partsRef = useRef<LoadedPart[]>([]);
+  const selectedRef = useRef("");
+  const onTransformsChangeRef = useRef(onTransformsChange);
+  const transformsRef = useRef(transforms);
+  const [parts, setParts] = useState<LoadedPart[]>([]);
+  const [selected, setSelected] = useState("");
+  const [mode, setMode] = useState<"translate" | "rotate" | "scale">("translate");
+  const [status, setStatus] = useState("Loading local CAD assets…");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { onTransformsChangeRef.current = onTransformsChange; }, [onTransformsChange]);
+  useEffect(() => { transformsRef.current = transforms; }, [transforms]);
+  useEffect(() => { selectedRef.current = selected; }, [selected]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#111a22");
+    sceneRef.current = scene;
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000);
+    camera.position.set(900, 700, 1100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    host.appendChild(renderer.domElement);
+    const orbit = new OrbitControls(camera, renderer.domElement);
+    orbit.enableDamping = true;
+    orbit.dampingFactor = 0.07;
+    orbitRef.current = orbit;
+    scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x25313b, 2.0));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4);
+    key.position.set(800, 1200, 900);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x9bbfe0, 0.9);
+    fill.position.set(-900, 400, -700);
+    scene.add(fill);
+    const grid = new THREE.GridHelper(4000, 80, 0x49616d, 0x263943);
+    scene.add(grid);
+    const axes = new THREE.AxesHelper(180);
+    scene.add(axes);
+    const gizmo = new TransformControls(camera, renderer.domElement);
+    gizmo.setMode(mode);
+    gizmo.addEventListener("dragging-changed", event => { orbit.enabled = !event.value; });
+    gizmo.addEventListener("objectChange", () => {
+      const object = gizmo.object;
+      const id = selectedRef.current;
+      if (!object || !id) return;
+      const next = { ...transformsRef.current, [id]: {
+        position: [object.position.x, object.position.y, object.position.z] as [number, number, number],
+        rotation: [object.rotation.x, object.rotation.y, object.rotation.z] as [number, number, number],
+        scale: [object.scale.x, object.scale.y, object.scale.z] as [number, number, number]
+      }};
+      transformsRef.current = next;
+      onTransformsChangeRef.current(next);
+    });
+    transformRef.current = gizmo;
+    scene.add(gizmo.getHelper());
+    const resize = () => {
+      const width = Math.max(host.clientWidth, 1);
+      const height = Math.max(host.clientHeight, 1);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    resize();
+    let frame = 0;
+    const render = () => {
+      frame = requestAnimationFrame(render);
+      orbit.update();
+      renderer.render(scene, camera);
+    };
+    render();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      gizmo.detach();
+      gizmo.dispose();
+      orbit.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
+      sceneRef.current = null;
+      transformRef.current = null;
+      orbitRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (transformRef.current) transformRef.current.setMode(mode);
+  }, [mode]);
+
+  useEffect(() => {
+    const gizmo = transformRef.current;
+    const object = partsRef.current.find(part => part.id === selected)?.object;
+    if (gizmo) {
+      if (object) gizmo.attach(object);
+      else gizmo.detach();
+    }
+  }, [selected, parts]);
+
+  const focusAll = useCallback(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const box = new THREE.Box3();
+    for (const part of partsRef.current) box.expandByObject(part.object);
+    if (box.isEmpty()) return;
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(size.x, size.y, size.z, 100);
+    const camera = (scene as any).userData.camera as THREE.PerspectiveCamera | undefined;
+    if (camera) {
+      camera.position.set(center.x + radius * 1.5, center.y + radius * 1.1, center.z + radius * 1.7);
+      camera.lookAt(center);
+    }
+    if (orbitRef.current) orbitRef.current.target.copy(center);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      const scene = sceneRef.current;
+      if (!scene) return;
+      setBusy(true);
+      setStatus("Reading original CAD geometry from this browser…");
+      setErrors([]);
+      for (const part of partsRef.current) scene.remove(part.object);
+      partsRef.current = [];
+      setParts([]);
+      try {
+        const stored = await getCadFiles(projectId);
+        if (cancelled) return;
+        const supported = stored.filter(file => CAD_EXTENSIONS.has(file.name.split(".").pop()?.toLowerCase() || ""));
+        if (!supported.length) {
+          setStatus(materials.some(material => CAD_EXTENSIONS.has(material.ext)) ? "CAD files are listed, but their local source data is missing. Re-import the original ZIP on this device." : "No supported CAD files found. Import a ZIP containing STEP, IGES, STL, OBJ or GLB files.");
+          return;
+        }
+        setStatus("Initializing OpenCascade WebAssembly…");
+        const occt = await OcctJS({
+          locateFile(filename: string, scriptDirectory: string) {
+            if (filename === "occt-js.wasm") return occtWasmUrl;
+            return new URL(filename, scriptDirectory).toString();
+          }
+        });
+        if (cancelled) return;
+        const loaded: LoadedPart[] = [];
+        const failures: string[] = [];
+        for (const asset of supported) {
+          try {
+            setStatus("Loading " + asset.name + "…");
+            const object = await parseAsset(asset, occt);
+            object.name = asset.name;
+            object.userData.assetPath = asset.path;
+            applyStoredTransform(object, transformsRef.current[asset.path]);
+            scene.add(object);
+            loaded.push({ id: asset.path, name: asset.name, object });
+          } catch (error) {
+            failures.push(asset.name + ": " + (error instanceof Error ? error.message : "Import failed"));
+          }
+          if (cancelled) return;
+        }
+        if (cancelled) return;
+        partsRef.current = loaded;
+        setParts(loaded);
+        setErrors(failures);
+        setSelected(loaded[0]?.id || "");
+        selectedRef.current = loaded[0]?.id || "";
+        if (loaded.length) {
+          const box = new THREE.Box3();
+          for (const part of loaded) box.expandByObject(part.object);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const radius = Math.max(size.x, size.y, size.z, 100);
+          const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000);
+          camera.position.set(center.x + radius * 1.5, center.y + radius * 1.1, center.z + radius * 1.7);
+          camera.lookAt(center);
+          // The renderer camera is stored by the scene setup below.
+          const activeCamera = scene.userData.camera as THREE.PerspectiveCamera | undefined;
+          if (activeCamera) {
+            activeCamera.position.copy(camera.position);
+            activeCamera.lookAt(center);
+            activeCamera.updateProjectionMatrix();
+          }
+          if (orbitRef.current) orbitRef.current.target.copy(center);
+          setStatus(loaded.length + " CAD file(s) loaded. Original coordinates retained where present.");
+        } else {
+          setStatus("No CAD geometry could be loaded.");
+        }
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "Could not load CAD assets.");
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [projectId, materials]);
+
+  return <div className="assembly-workspace">
+    <div className="assembly-toolbar">
+      <div className="assembly-modes">
+        <button className={mode === "translate" ? "active" : ""} onClick={() => setMode("translate")}>Move</button>
+        <button className={mode === "rotate" ? "active" : ""} onClick={() => setMode("rotate")}>Rotate</button>
+        <button className={mode === "scale" ? "active" : ""} onClick={() => setMode("scale")}>Scale</button>
+      </div>
+      <button onClick={() => {
+        const part = partsRef.current.find(item => item.id === selected);
+        if (!part) return;
+        applyStoredTransform(part.object);
+        const next = { ...transformsRef.current };
+        delete next[selected];
+        transformsRef.current = next;
+        onTransformsChangeRef.current(next);
+      }} disabled={!selected}>Reset selected</button>
+      <span>{parts.length} loaded part file(s)</span>
+    </div>
+    <div className="assembly-layout">
+      <aside className="assembly-parts">
+        <strong>CAD parts</strong>
+        {parts.map(part => <button key={part.id} className={selected === part.id ? "selected" : ""} onClick={() => setSelected(part.id)} title={part.id}>{part.name}</button>)}
+        {!parts.length && <p>Parts from the imported ZIP will appear here.</p>}
+        <small>STEP / STP · IGES / IGS · STL · OBJ · GLB / GLTF</small>
+      </aside>
+      <div className="assembly-viewport" ref={hostRef}>
+        {!parts.length && <div className="assembly-empty">{busy ? "Preparing CAD viewer…" : status}</div>}
+      </div>
+    </div>
+    <div className="assembly-status">{status}</div>
+    {errors.length > 0 && <div className="assembly-errors">{errors.map(error => <div key={error}>{error}</div>)}</div>}
+    <p className="assembly-note">STEP / IGES assembly coordinates are imported from the CAD hierarchy when supplied by the source file. Separately exported parts without placement metadata keep their source coordinates and may need manual alignment. Adjustments are saved as project transforms; original CAD files remain unchanged in this browser's IndexedDB.</p>
+  </div>;
+}
