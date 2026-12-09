@@ -108,3 +108,18 @@
 .assembly-errors{padding:10px 12px;background:#382b2b;border:1px solid #704747;border-radius:5px;color:#e3b2b2;font-size:10px;display:grid;gap:5px}
 .assembly-note{font-size:10px;line-height:1.65;color:#8fa0aa;margin:0}
 @media(max-width:750px){.assembly-layout{grid-template-columns:1fr}.assembly-parts{border-right:0;border-bottom:1px solid #2b3b46;max-height:180px;overflow:auto}.assembly-viewport,.assembly-layout{min-height:440px}.assembly-viewport{min-height:440px}.assembly-toolbar>span{margin-left:0}}
+
+/* CAD assembly hierarchy: mirrors the real ZIP directory structure. */
+.assembly-parts{max-height:720px;overflow:auto;align-items:stretch}
+.part-tree-branch{display:flex;flex-direction:column;gap:2px}
+.assembly-parts .part-tree-folder,.assembly-parts .part-tree-file{display:flex;align-items:center;gap:7px;width:100%;min-width:0;padding-top:7px;padding-bottom:7px;border:0;border-radius:4px;background:transparent;color:#b9c9d1;font-size:10px;text-align:left}
+.assembly-parts .part-tree-folder{background:#1d2b34;color:#d4e0e5}
+.assembly-parts .part-tree-folder span:first-child{color:#86b99a;width:10px}
+.assembly-parts .part-tree-folder span:nth-child(2){color:#91b9d8}
+.assembly-parts .part-tree-folder b,.assembly-parts .part-tree-file b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.assembly-parts .part-tree-folder small{margin:0 0 0 auto;color:#80949f;font-size:9px}
+.assembly-parts .part-tree-file{color:#9eafb8}
+.assembly-parts .part-tree-file span{color:#83b8e4}
+.assembly-parts .part-tree-file.selected{background:#294439;color:#e4f2e8;outline:1px solid #659274}
+.assembly-parts .part-tree-folder:hover,.assembly-parts .part-tree-file:hover{background:#263a43}
+.assembly-parts .part-tree-file.selected:hover{background:#315442}
