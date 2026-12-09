@@ -15,6 +15,7 @@ export default function App() {
  const [page,setPage]=useState<Page>("dashboard");
  const [data,setData]=useState<ProjectData>(()=>{try{return JSON.parse(localStorage.getItem("opm-data")||"null")||blank}catch{return blank}});
  const [selected,setSelected]=useState("");
+ const [graphFocus,setGraphFocus]=useState("root");
  const [query,setQuery]=useState("");
  const [filter,setFilter]=useState("All categories");
  const [busy,setBusy]=useState(false);
@@ -27,7 +28,7 @@ export default function App() {
  const total=data.groups.reduce((n,g)=>n+g.tasks.length,0), done=data.groups.reduce((n,g)=>n+g.tasks.filter(t=>t.done).length,0);
  const filtered=useMemo(()=>data.materials.filter(m=>(filter==="All categories"||m.category===filter)&&(`${m.name} ${m.path}`).toLowerCase().includes(query.toLowerCase())),[data.materials,filter,query]);
  const active=data.groups.find(g=>g.id===selected)||data.groups[0];
- const graph=useMemo(()=>makeGraph(data,selected),[data,selected]);
+ const graph=useMemo(()=>makeGraph(data,graphFocus),[data,graphFocus]);
  const nodeTypes=useMemo(()=>({folder:GraphNode,file:GraphNode}),[]);
  async function importZip(file?:File){
   if(!file)return;setBusy(true);setMessage("Analysing archive…");
@@ -38,7 +39,7 @@ export default function App() {
    const map=new Map<string,BuildGroup>();
    const groups=[...folders].sort((a,b)=>a.split("/").length-b.split("/").length||a.localeCompare(b)).map(path=>{const parts=path.split("/"),parent=parts.length>1?parts.slice(0,-1).join("/"):null;const g:BuildGroup={id:uid(),name:parts.at(-1)!,path,parentId:parent?map.get(parent)?.id||null:null,status:"planned",tasks:["Review source files","Identify required components","Prepare assembly","Complete assembly","Verify integration"].map(title=>({id:uid(),title,done:false}))};map.set(path,g);return g;});
    const materials:Material[]=paths.map(path=>{const parts=path.split("/"),folder=parts.length>1?parts.slice(0,-1).join("/"):"Other files",name=parts.at(-1)!,entry=zip.files[path];return{id:uid(),name,path,ext:name.includes(".")?name.split(".").pop()!.toLowerCase():"",category:classifyFile(path),size:(entry as any)._data?.uncompressedSize||0,groupId:map.get(folder)?.id||""};});
-   const next={schemaVersion:1 as const,projectName:file.name.replace(/\.zip$/i,""),importedAt:new Date().toISOString(),groups,materials};saveLocal(next);setSelected(groups[0]?.id||"");setPage("tree");setMessage(`Imported ${materials.length} files across ${groups.length} groups.`);
+   const next={schemaVersion:1 as const,projectName:file.name.replace(/\.zip$/i,""),importedAt:new Date().toISOString(),groups,materials};saveLocal(next);setSelected(groups[0]?.id||"");setGraphFocus("root");setPage("tree");setMessage(`Imported ${materials.length} files across ${groups.length} groups.`);
   }catch(e){setMessage(e instanceof Error?e.message:"Could not read ZIP archive.");}finally{setBusy(false);if(zipRef.current)zipRef.current.value="";}
  }
  const update=(gid:string,patch:Partial<BuildGroup>)=>saveLocal({...data,groups:data.groups.map(g=>g.id===gid?{...g,...patch}:g)});
@@ -47,10 +48,10 @@ export default function App() {
  async function sync(mode:"load"|"save"){if(mode==="save"&&!token){setMessage("Enter your fine-grained GitHub token to publish changes.");return;}setBusy(true);try{const cfg:GitHubConfig={...config,token:mode==="save"?token:""};if(mode==="save"){await saveProject(cfg,data);setMessage("Progress committed to the public repository.");}else{const loaded=await loadProject(cfg);if(loaded){saveLocal(loaded);setSelected(loaded.groups[0]?.id||"");setMessage("Shared progress loaded.");}else setMessage("No shared project data found yet.");}}catch(e){setMessage(e instanceof Error?e.message:"GitHub sync failed.");}finally{setBusy(false);}}
  const nav:[Page,string,typeof LayoutDashboard][]=[["dashboard","Overview",LayoutDashboard],["tree","Build tree",GitBranch],["materials","Materials",Package],["tasks","Tasks",Wrench],["import","ZIP import",Archive],["settings","Settings",Settings]];
  return <div className="shell">
-  <aside className="sidebar"><div className="brand"><div className="brand-icon"><Wrench/></div><div><b>OPENHORNET</b><span>PROGRESSION MANAGER <i>OPM / 0.1</i></span></div></div><div className="nav-caption">PROJECT CONTROL</div><nav>{nav.map(([key,label,Icon])=><button key={key} className={page===key?"nav active":"nav"} onClick={()=>setPage(key)}><Icon size={17}/>{label}</button>)}</nav><div className="sidebar-foot"><span className="pulse"/> PUBLIC BUILD PROJECT<br/><small>OFFICIAL PROGRESS REPOSITORY</small></div></aside>
+  <aside className="sidebar"><div className="brand"><div className="brand-icon"><Wrench/></div><div><b>OPENHORNET</b><span>PROGRESSION MANAGER <i>OPM / 0.1.1</i></span></div></div><div className="nav-caption">PROJECT CONTROL</div><nav>{nav.map(([key,label,Icon])=><button key={key} className={page===key?"nav active":"nav"} onClick={()=>setPage(key)}><Icon size={17}/>{label}</button>)}</nav><div className="sidebar-foot"><span className="pulse"/> PUBLIC BUILD PROJECT<br/><small>OFFICIAL PROGRESS REPOSITORY</small></div></aside>
   <main><header><div><small>PROJECT / OPENHORNET</small><h1>{nav.find(n=>n[0]===page)?.[1]}</h1></div><div className="header-actions"><span>{message}</span><button className="primary" onClick={()=>sync("save")} disabled={busy}><Cloud size={16}/> Publish progress</button></div></header>
   {page==="dashboard"&&<section className="content"><div className="intro"><div><small>SYSTEM OVERVIEW / OPM</small><h2>{data.projectName}</h2><p>OpenHornet cockpit build · public progress workspace</p></div><button onClick={()=>setPage("import")}><Upload size={16}/> Import source ZIP</button></div><div className="stats"><Stat icon={<Activity/>} label="Overall progress" value={total?Math.round(done/total*100)+"%":"—"} detail={done+" of "+total+" tasks completed"}/><Stat icon={<FolderTree/>} label="Build groups" value={data.groups.length} detail="Detected from source folders"/><Stat icon={<Package/>} label="Materials" value={data.materials.length} detail="Classified project files"/><Stat icon={<CheckCircle2/>} label="Completed tasks" value={done} detail="Across all build groups"/></div><div className="panel"><h3><GitBranch size={17}/> Build status</h3>{data.groups.length?data.groups.slice(0,8).map(g=><div className="group-line" key={g.id}><b>{g.name}</b><div className="bar"><span style={{width:progressOf(g)+"%"}}/></div><small>{progressOf(g)}%</small></div>):<Empty text="No build structure yet. Import your OpenHornet ZIP archive to generate the initial tree."/>}</div></section>}
-  {page==="tree"&&<section className="content"><div className="section-title"><h2>Visual build tree</h2><p>Folder-derived assembly groups and their progress.</p></div><div className="graph-shell"><div className="graph-legend"><span><i className="legend-folder main"/> Main module</span><span><i className="legend-folder sub"/> Submodule</span><span><i className="legend-folder deep"/> Nested module</span><span><i className="legend-file cad"/> CAD</span><span><i className="legend-file doc"/> Document</span><span><i className="legend-file image"/> Image</span></div><div className="flow"><ReactFlow nodes={graph.nodes} edges={graph.edges} nodeTypes={nodeTypes} fitView fitViewOptions={{padding:0.18}} onNodeClick={(_,n)=>{if(n.type==="folder"&&n.id!=="root")setSelected(n.id);}} nodesDraggable={false} nodesConnectable={false} elementsSelectable><Background color="#34444d" gap={24}/><Controls/><MiniMap nodeColor={n=>String((n.data as any).color||"#557")}/></ReactFlow></div><div className="graph-selection">{active?<><strong>{active.name}</strong><span>{active.path}</span><select value={active.status} onChange={e=>update(active.id,{status:e.target.value as BuildGroup["status"]})}>{Object.entries(labels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><b>{progressOf(active)}% complete</b>{active.tasks.map(t=><label className="task" key={t.id}><input type="checkbox" checked={t.done} onChange={e=>toggle(active.id,t.id,e.target.checked)}/>{t.title}</label>)}</>:<Empty text="Select a module in the graph to inspect its progress."/>}</div></div></section>}
+  {page==="tree"&&<section className="content"><div className="section-title"><h2>Visual build tree</h2><p>Folder-derived assembly groups and their progress.</p></div><div className="graph-shell"><div className="graph-legend"><span><i className="legend-folder main"/> Main module</span><span><i className="legend-folder sub"/> Submodule</span><span><i className="legend-folder deep"/> Nested module</span><span><i className="legend-file cad"/> CAD</span><span><i className="legend-file doc"/> Document</span><span><i className="legend-file image"/> Image</span></div><div className="flow"><ReactFlow nodes={graph.nodes} edges={graph.edges} nodeTypes={nodeTypes} fitView fitViewOptions={{padding:0.18}} onNodeClick={(_,n)=>{if(n.type==="folder"){setGraphFocus(n.id);if(n.id!=="root")setSelected(n.id);}}} nodesDraggable={false} nodesConnectable={false} elementsSelectable><Background color="#34444d" gap={24}/><Controls/><MiniMap nodeColor={n=>String((n.data as any).color||"#557")}/></ReactFlow></div><div className="graph-selection">{active?<><strong>{active.name}</strong><span>{active.path}</span><select value={active.status} onChange={e=>update(active.id,{status:e.target.value as BuildGroup["status"]})}>{Object.entries(labels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><b>{progressOf(active)}% complete</b>{active.tasks.map(t=><label className="task" key={t.id}><input type="checkbox" checked={t.done} onChange={e=>toggle(active.id,t.id,e.target.checked)}/>{t.title}</label>)}</>:<Empty text="Select a module in the graph to inspect its progress."/>}</div></div></section>}
   {page==="materials"&&<section className="content"><div className="section-title"><h2>Material manager</h2><p>Detected files, drawings, manuals and CAD assets.</p></div><div className="panel"><div className="toolbar"><div className="search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search files…"/></div><select value={filter} onChange={e=>setFilter(e.target.value)}><option>All categories</option>{categories.map(c=><option key={c}>{c}</option>)}</select></div>{filtered.map(m=><div className="material" key={m.id}><FileText size={17}/><div><b>{m.name}</b><small>{m.path}</small></div><select value={m.category} onChange={e=>category(m.id,e.target.value as Material["category"])}>{categories.map(c=><option key={c}>{c}</option>)}</select><small>{(m.size/1024).toFixed(1)} KB</small></div>)}{!filtered.length&&<Empty text="No materials match this filter."/ >}</div></section>}
   {page==="tasks"&&<section className="content"><div className="section-title"><h2>Build tasks</h2><p>Work packages across all detected groups.</p></div><div className="panel">{data.groups.map(g=><div className="task-group" key={g.id}><h3>{g.name}</h3>{g.tasks.map(t=><label className="task" key={t.id}><input type="checkbox" checked={t.done} onChange={e=>toggle(g.id,t.id,e.target.checked)}/>{t.title}</label>)}</div>)}{!data.groups.length&&<Empty text="Import your OpenHornet ZIP to generate tasks."/ >}</div></section>}
   {page==="import"&&<section className="content"><div className="section-title"><h2>Import OpenHornet files</h2><p>Analyse a ZIP archive and turn its folder structure into build groups.</p></div><div className="panel upload" onClick={()=>zipRef.current?.click()}><Archive size={36}/><h3>Select ZIP archive</h3><p>Files are parsed locally in this browser. Original archive contents are not uploaded.</p><button className="primary"><Upload size={16}/> Choose ZIP</button><input ref={zipRef} hidden type="file" accept=".zip" onChange={e=>importZip(e.target.files?.[0])}/>{busy&&<p>Analysing…</p>}</div></section>}
@@ -62,24 +63,52 @@ function Stat({icon,label,value,detail}:{icon:React.ReactNode,label:string,value
 function Empty({text}:{text:string}){return <div className="empty">{text}</div>}
 function Field({label,value,onChange,secret}:{label:string,value:string,onChange:(v:string)=>void,secret?:boolean}){return <label className="field"><span>{label}</span><input type={secret?"password":"text"} value={value} onChange={e=>onChange(e.target.value)}/></label>}
 
-function makeGraph(data:ProjectData,selected:string):{nodes:Node[];edges:Edge[]}{
- const groups=data.groups,materials=data.materials,nodes:Node[]=[],edges:Edge[]=[];
- const kids=(id:string)=>groups.filter(g=>g.parentId===id),files=(id:string)=>materials.filter(m=>m.groupId===id);
- const leaves=(id:string):number=>{const c=kids(id),f=files(id);return !c.length&&!f.length?1:c.reduce((n,g)=>n+leaves(g.id),0)+f.length;};
- let cursor=0;const roots=groups.filter(g=>!g.parentId),rootFiles=materials.filter(m=>!m.groupId);
- const total=roots.reduce((n,g)=>n+leaves(g.id),0)+rootFiles.length;
- nodes.push({id:"root",type:"folder",position:{x:0,y:Math.max(0,(total-1)*58)},data:{label:"OpenHornet Project",level:0,color:"#83b99a",meta:groups.length+" folders · "+materials.length+" files"}});
+function makeGraph(data:ProjectData,focusId:string):{nodes:Node[];edges:Edge[]}{
+ const groups=data.groups,materials=data.materials,nodes:Node[]=[],edges:Edge[];
+ const byId=new Map(groups.map(g=>[g.id,g]));
+ const children=(id:string)=>groups.filter(g=>g.parentId===id);
+ const files=(id:string)=>materials.filter(m=>m.groupId===id);
+ const visible=new Set<string>();
+ const addDescendants=(id:string)=>{if(visible.has(id))return;visible.add(id);for(const child of children(id))addDescendants(child.id);};
+ if(focusId==="root"||!byId.has(focusId)){for(const g of groups)visible.add(g.id);}
+ else{
+  let current=byId.get(focusId);
+  while(current){visible.add(current.id);current=current.parentId?byId.get(current.parentId):undefined;}
+  addDescendants(focusId);
+ }
+ const kids=(id:string)=>children(id).filter(g=>visible.has(g.id));
+ const groupFiles=(id:string)=>files(id);
+ const rootFiles=focusId==="root"||!byId.has(focusId)?materials.filter(m=>!m.groupId):[];
+ const countLeaves=(g:BuildGroup):number=>{
+  const childGroups=kids(g.id),ownFiles=groupFiles(g.id);
+  const count=childGroups.reduce((n,c)=>n+countLeaves(c),0)+ownFiles.length;
+  return Math.max(1,count);
+ };
+ const roots=groups.filter(g=>!g.parentId&&visible.has(g.id));
+ const total=roots.reduce((n,g)=>n+countLeaves(g),0)+rootFiles.length;
+ const xGap=220,yGap=155;
+ const rootX=((Math.max(1,total)-1)*xGap)/2;
+ nodes.push({id:"root",type:"folder",position:{x:rootX,y:0},data:{label:"OpenHornet Project",level:0,color:"#83b99a",meta:groups.length+" folders · "+materials.length+" files"}});
+ let cursor=0;
+ const placeFile=(file:Material,parent:string,level:number)=>{
+  const id="file-"+file.id,fc=fileColor(file),x=cursor*xGap;
+  nodes.push({id,type:"file",position:{x,y:level*yGap},data:{label:file.name,color:fc.color,meta:fc.label}});
+  edges.push({id:parent+"-"+id,source:parent,target:id,type:"smoothstep",style:{stroke:"#46565e",strokeWidth:1}});
+  cursor++;
+ };
  const place=(g:BuildGroup,level:number,parent:string)=>{
-  const c=kids(g.id),f=files(g.id),count=!c.length&&!f.length?1:c.reduce((n,x)=>n+leaves(x.id),0)+f.length;
-  const x=level*270,y=(cursor+(count-1)/2)*116,color=level===1?"#86c49b":level===2?"#8db8e3":"#d6b17c";
-  nodes.push({id:g.id,type:"folder",position:{x,y},data:{label:g.name,color,meta:progressOf(g)+"% · "+(c.length+f.length)+" items",selected:g.id===selected}});
+  const childGroups=kids(g.id),ownFiles=groupFiles(g.id);
+  const span=Math.max(1,childGroups.reduce((n,c)=>n+countLeaves(c),0)+ownFiles.length);
+  const center=(cursor+(span-1)/2)*xGap;
+  const color=level===1?"#86c49b":level===2?"#8db8e3":"#d6b17c";
+  nodes.push({id:g.id,type:"folder",position:{x:center,y:level*yGap},data:{label:g.name,color,meta:progressOf(g)+"% · "+(childGroups.length+ownFiles.length)+" items",selected:g.id===focusId}});
   edges.push({id:parent+"-"+g.id,source:parent,target:g.id,type:"smoothstep",style:{stroke:"#526d69",strokeWidth:1.6}});
-  for(const child of c)place(child,level+1,g.id);
-  for(const file of f){const fc=fileColor(file),id="file-"+file.id;nodes.push({id,type:"file",position:{x:x+270,y:cursor*116},data:{label:file.name,color:fc.color,meta:fc.label}});edges.push({id:g.id+"-"+id,source:g.id,target:id,type:"smoothstep",style:{stroke:"#46565e",strokeWidth:1}});cursor++;}
-  if(!c.length&&!f.length)cursor++;
+  for(const child of childGroups)place(child,level+1,g.id);
+  for(const file of ownFiles)placeFile(file,g.id,level+1);
+  if(!childGroups.length&&!ownFiles.length)cursor++;
  };
  for(const g of roots)place(g,1,"root");
- for(const file of rootFiles){const fc=fileColor(file),id="file-"+file.id;nodes.push({id,type:"file",position:{x:270,y:cursor*116},data:{label:file.name,color:fc.color,meta:fc.label}});edges.push({id:"root-"+id,source:"root",target:id,type:"smoothstep"});cursor++;}
+ for(const file of rootFiles)placeFile(file,"root",1);
  return{nodes,edges};
 }
 function fileColor(file:Material){const e=file.ext.toLowerCase();if(["step","stp","stl","obj","3mf","iges","igs","f3d","f3z","sldprt","sldasm"].includes(e))return{color:"#80b6e4",label:"CAD · "+e.toUpperCase()};if(["pdf","doc","docx","odt","txt","md"].includes(e))return{color:"#c5a0df",label:"DOCUMENT · "+e.toUpperCase()};if(["png","jpg","jpeg","webp","gif","bmp"].includes(e))return{color:"#e0bd79",label:"IMAGE · "+e.toUpperCase()};if(["dwg","dxf","svg"].includes(e))return{color:"#82c7c0",label:"DRAWING · "+e.toUpperCase()};if(["csv","xls","xlsx","ods"].includes(e))return{color:"#d5d080",label:"TABLE · "+e.toUpperCase()};if(["ino","c","cpp","h","py","js","ts","json","xml"].includes(e))return{color:"#8fc9a9",label:"CODE · "+e.toUpperCase()};return{color:"#aab6bd",label:e?e.toUpperCase():"FILE"};}

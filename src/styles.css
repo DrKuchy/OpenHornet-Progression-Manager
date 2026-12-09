@@ -52,3 +52,7 @@
 
 /* Invisible React Flow connection anchors; edges remain visible. */
 .graph-handle{width:8px;height:8px;background:var(--node-accent);border:0;opacity:0;}
+
+/* Top-down fan layout: compact siblings with progressively wider branches. */
+.flow .react-flow__node{transition:transform .18s ease,opacity .18s ease}
+.flow .react-flow__edge path{stroke-width:1.8}
