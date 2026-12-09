@@ -49,3 +49,6 @@
 .graph-selection .task{grid-column:1/-1}
 .react-flow__edge-path{stroke-linecap:round}.react-flow__controls button{background:#1b2a33;border-color:#3a4b56;fill:#dce5e9;color:#dce5e9}.react-flow__minimap{background:#18242c;border:1px solid #3a4b56}
 @media(max-width:850px){.flow{height:65vh;min-height:430px}.graph-selection{grid-template-columns:1fr 1fr}.graph-selection>span{grid-column:1/-1}}
+
+/* Invisible React Flow connection anchors; edges remain visible. */
+.graph-handle{width:8px;height:8px;background:var(--node-accent);border:0;opacity:0;}
