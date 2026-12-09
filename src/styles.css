@@ -26,3 +26,26 @@
 .file-other{--file-bg:#3a4249;--file-fg:#b7c2c9;--file-border:#687780}
 .tree-details{position:sticky;top:16px}.tree-progress{font:600 19px 'IBM Plex Mono';color:#94c5a5;margin:16px 0 8px}
 @media(max-width:1050px){.tree-layout{grid-template-columns:1fr}.tree-details{position:static}}
+
+/* Branching build graph */
+.graph-shell{display:grid;grid-template-columns:1fr;gap:12px}
+.graph-legend{display:flex;flex-wrap:wrap;gap:15px;align-items:center;color:#9eafb8;font-size:10px;padding:2px 3px}
+.graph-legend span{display:flex;align-items:center;gap:6px}
+.legend-folder,.legend-file{display:inline-block;width:15px;height:12px;background:#86c49b;border:1px solid #a1d3b1}
+.legend-folder{border-radius:4px 4px 3px 3px;clip-path:polygon(0 20%,38% 20%,48% 0,100% 0,100% 100%,0 100%)}
+.legend-folder.sub{background:#8db8e3}.legend-folder.deep{background:#d6b17c}
+.legend-file{width:11px;height:14px;border-radius:2px;background:#80b6e4}.legend-file.doc{background:#c5a0df}.legend-file.image{background:#e0bd79}
+.flow{height:min(72vh,850px);min-height:520px;background:#111a22;border:1px solid #2c3b45;border-radius:7px;overflow:hidden}
+.graph-node{width:204px;min-height:58px;display:flex;align-items:center;gap:10px;padding:9px 11px;background:#1a2830;border:1px solid var(--node-accent);border-left:4px solid var(--node-accent);box-shadow:0 5px 16px #0003;color:#e3ebef}
+.folder-node{border-radius:8px 8px 6px 6px;background:linear-gradient(135deg,#20332e,#19262d)}
+.file-node{width:190px;min-height:48px;border-radius:4px;background:#1c252d}
+.graph-node-icon{width:27px;height:27px;flex:none;display:grid;place-items:center;border-radius:5px;background:color-mix(in srgb,var(--node-accent) 18%,transparent);color:var(--node-accent)}
+.file-node .graph-node-icon{width:23px;height:26px;border-radius:3px}
+.graph-node-text{min-width:0;display:grid;gap:4px}
+.graph-node-text b{font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+.graph-node-text small{font:8px 'IBM Plex Mono';color:#92a3ac;overflow-wrap:anywhere}
+.graph-selection{display:grid;grid-template-columns:minmax(140px,1fr) minmax(160px,2fr) auto auto;gap:12px;align-items:center;background:#17232d;border:1px solid #2b3b46;border-radius:7px;padding:13px 16px}
+.graph-selection>strong{font-size:12px}.graph-selection>span{font-size:10px;color:#8fa0aa;overflow-wrap:anywhere}.graph-selection>b{font:11px 'IBM Plex Mono';color:#9bc9a9}
+.graph-selection .task{grid-column:1/-1}
+.react-flow__edge-path{stroke-linecap:round}.react-flow__controls button{background:#1b2a33;border-color:#3a4b56;fill:#dce5e9;color:#dce5e9}.react-flow__minimap{background:#18242c;border:1px solid #3a4b56}
+@media(max-width:850px){.flow{height:65vh;min-height:430px}.graph-selection{grid-template-columns:1fr 1fr}.graph-selection>span{grid-column:1/-1}}
