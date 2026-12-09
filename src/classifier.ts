@@ -14,9 +14,9 @@ export function classifyFile(path: string): MaterialCategory {
   if (["ino","cpp","c","h","hpp","py","js","ts"].includes(ext)) return "Firmware / Code";
   if (["png","jpg","jpeg","webp","gif","bmp","tif","tiff"].includes(ext)) return "Image / Reference";
   if (["xlsx","xls","csv","ods"].includes(ext)) return "Spreadsheet / Bill of Materials";
-  if (/wiring|electrical|schematic|circuit|schalt|pinout|connector/.test(all)) return "Schaltplan";
-  if (/assembly|instruction|manual|guide|install|montage|anleitung|how.?to/.test(all)) return "Anleitung";
-  if (["md","txt","doc","docx","rtf"].includes(ext)) return "Dokument";
+  if (/wiring|electrical|schematic|circuit|schalt|pinout|connector/.test(all)) return "Wiring Diagram";
+  if (/assembly|instruction|manual|guide|install|montage|anleitung|how.?to/.test(all)) return "Assembly Instructions";
+  if (["md","txt","doc","docx","rtf"].includes(ext)) return "Document";
   return "Other File";
 }
-export const categories: MaterialCategory[] = ["CAD-Modell","Technische Zeichnung","Anleitung","Schaltplan","Bild / Referenz","Firmware / Code","Tabelle / Stückliste","Dokument","Sonstige Datei"];
+export const categories: MaterialCategory[] = ["CAD Model","Technical Drawing","Assembly Instructions","Wiring Diagram","Image / Reference","Firmware / Code","Spreadsheet / Bill of Materials","Document","Other File"];
