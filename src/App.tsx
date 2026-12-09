@@ -9,6 +9,24 @@ import type { BuildGroup, Material, ProjectData } from "./types";
 type Page = "dashboard"|"tree"|"materials"|"tasks"|"import"|"settings";
 const blank: ProjectData = {schemaVersion:1,projectName:"OpenHornet",importedAt:"",groups:[],materials:[]};
 const labels = {planned:"Planned",active:"In progress",done:"Complete",blocked:"Blocked"};
+const legacyCategories: Record<string, Material["category"]> = {
+ "CAD-Modell":"CAD Model",
+ "Technische Zeichnung":"Technical Drawing",
+ "Anleitung":"Assembly Instructions",
+ "Schaltplan":"Wiring Diagram",
+ "Bild / Referenz":"Image / Reference",
+ "Firmware / Code":"Firmware / Code",
+ "Tabelle / Stückliste":"Spreadsheet / Bill of Materials",
+ "Dokument":"Document",
+ "Sonstige Datei":"Other File"
+};
+const normalizeProjectData = (project: ProjectData): ProjectData => ({
+ ...project,
+ materials: project.materials.map(material => ({
+  ...material,
+  category: legacyCategories[material.category] || material.category
+ }))
+});
 const uid = () => crypto.randomUUID();
 const progressOf = (g:BuildGroup) => g.tasks.length ? Math.round(g.tasks.filter(t=>t.done).length/g.tasks.length*100) : g.status==="done"?100:0;
 const UPSTREAM_OWNER = "DrKuchy";
@@ -29,7 +47,7 @@ function initialRepositoryConfig() {
 }
 export default function App() {
  const [page,setPage]=useState<Page>("dashboard");
- const [data,setData]=useState<ProjectData>(()=>{try{return JSON.parse(localStorage.getItem("opm-data")||"null")||blank}catch{return blank}});
+ const [data,setData]=useState<ProjectData>(()=>{try{const stored=JSON.parse(localStorage.getItem("opm-data")||"null")||blank;return normalizeProjectData(stored)}catch{return blank}});
  const [selected,setSelected]=useState("");
  const [graphFocus,setGraphFocus]=useState("root");
  const [query,setQuery]=useState("");
@@ -39,7 +57,7 @@ export default function App() {
  const [config,setConfig]=useState(initialRepositoryConfig);
  const [token,setToken]=useState("");
  const zipRef=useRef<HTMLInputElement>(null);
- useEffect(()=>{let cancelled=false;if(!config.owner||!config.repo){setMessage("Set your personal GitHub repository in Settings to sync progress.");return;}setMessage("Loading repository progress…");loadProject({...config,token:""}).then(loaded=>{if(cancelled)return;if(loaded){saveLocal(loaded);setSelected(loaded.groups[0]?.id||"");setMessage("Repository progress loaded.");}else setMessage("No saved progress in this repository yet.");}).catch(e=>{if(!cancelled)setMessage(e instanceof Error?e.message:"Could not load repository progress.");});return()=>{cancelled=true;};},[]);
+ useEffect(()=>{let cancelled=false;if(!config.owner||!config.repo){setMessage("Set your personal GitHub repository in Settings to sync progress.");return;}setMessage("Loading repository progress…");loadProject({...config,token:""}).then(loaded=>{if(cancelled)return;if(loaded){saveLocal(normalizeProjectData(loaded));setSelected(loaded.groups[0]?.id||"");setMessage("Repository progress loaded.");}else setMessage("No saved progress in this repository yet.");}).catch(e=>{if(!cancelled)setMessage(e instanceof Error?e.message:"Could not load repository progress.");});return()=>{cancelled=true;};},[]);
  const saveLocal=(next:ProjectData)=>{setData(next);localStorage.setItem("opm-data",JSON.stringify(next));};
  const total=data.groups.reduce((n,g)=>n+g.tasks.length,0), done=data.groups.reduce((n,g)=>n+g.tasks.filter(t=>t.done).length,0);
  const filtered=useMemo(()=>data.materials.filter(m=>(filter==="All categories"||m.category===filter)&&(`${m.name} ${m.path}`).toLowerCase().includes(query.toLowerCase())),[data.materials,filter,query]);
@@ -62,7 +80,7 @@ export default function App() {
  const update=(gid:string,patch:Partial<BuildGroup>)=>saveLocal({...data,groups:data.groups.map(g=>g.id===gid?{...g,...patch}:g)});
  const toggle=(gid:string,tid:string,checked:boolean)=>saveLocal({...data,groups:data.groups.map(g=>g.id===gid?{...g,tasks:g.tasks.map(t=>t.id===tid?{...t,done:checked}:t),status:g.tasks.every(t=>t.id===tid?checked:t.done)?"done":"active"}:g)});
  const category=(mid:string,c:Material["category"])=>saveLocal({...data,materials:data.materials.map(m=>m.id===mid?{...m,category:c}:m)});
- async function sync(mode:"load"|"save"){if(!config.owner.trim()||!config.repo.trim()){setMessage("Enter your own GitHub repository in Settings first.");return;}if(mode==="save"&&config.owner.toLowerCase()===UPSTREAM_OWNER.toLowerCase()&&config.repo.toLowerCase()===UPSTREAM_REPO.toLowerCase()){setMessage("Publishing to the original project is disabled. Use your own fork.");return;}if(mode==="save"&&!token){setMessage("Enter a fine-grained token for your own repository.");return;}setBusy(true);try{const cfg:GitHubConfig={...config,owner:config.owner.trim(),repo:config.repo.trim(),branch:config.branch.trim()||"main",token:mode==="save"?token:""};if(mode==="save"){await saveProject(cfg,data);setMessage("Progress published to your own GitHub repository.");}else{const loaded=await loadProject(cfg);if(loaded){saveLocal(loaded);setSelected(loaded.groups[0]?.id||"");setMessage("Your repository progress was loaded.");}else setMessage("No saved progress in this repository yet.");}}catch(e){setMessage(e instanceof Error?e.message:"GitHub sync failed.");}finally{setBusy(false);}}
+ async function sync(mode:"load"|"save"){if(!config.owner.trim()||!config.repo.trim()){setMessage("Enter your own GitHub repository in Settings first.");return;}if(mode==="save"&&config.owner.toLowerCase()===UPSTREAM_OWNER.toLowerCase()&&config.repo.toLowerCase()===UPSTREAM_REPO.toLowerCase()){setMessage("Publishing to the original project is disabled. Use your own fork.");return;}if(mode==="save"&&!token){setMessage("Enter a fine-grained token for your own repository.");return;}setBusy(true);try{const cfg:GitHubConfig={...config,owner:config.owner.trim(),repo:config.repo.trim(),branch:config.branch.trim()||"main",token:mode==="save"?token:""};if(mode==="save"){await saveProject(cfg,data);setMessage("Progress published to your own GitHub repository.");}else{const loaded=await loadProject(cfg);if(loaded){saveLocal(normalizeProjectData(loaded));setSelected(loaded.groups[0]?.id||"");setMessage("Your repository progress was loaded.");}else setMessage("No saved progress in this repository yet.");}}catch(e){setMessage(e instanceof Error?e.message:"GitHub sync failed.");}finally{setBusy(false);}}
  const nav:[Page,string,typeof LayoutDashboard][]=[["dashboard","Overview",LayoutDashboard],["tree","Build tree",GitBranch],["materials","Materials",Package],["tasks","Tasks",Wrench],["import","ZIP import",Archive],["settings","Settings",Settings]];
  return <div className="shell">
   <aside className="sidebar"><div className="brand"><div className="brand-icon"><Wrench/></div><div><b>OPENHORNET</b><span>PROGRESSION MANAGER <i>OPM / 0.3.0</i></span></div></div><div className="nav-caption">PROJECT CONTROL</div><nav>{nav.map(([key,label,Icon])=><button key={key} className={page===key?"nav active":"nav"} onClick={()=>setPage(key)}><Icon size={17}/>{label}</button>)}</nav><div className="sidebar-foot"><span className="pulse"/> PUBLIC BUILD PROJECT<br/><small>PERSONAL GITHUB WORKSPACE</small></div></aside>
