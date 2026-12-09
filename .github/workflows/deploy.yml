@@ -1,7 +1,7 @@
 name: Deploy OpenHornet Progression Manager
 on:
   push:
-    branches: [main]
+    branches: [development]
   workflow_dispatch:
 permissions:
   contents: read
