@@ -148,6 +148,7 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
     scene.background = new THREE.Color("#111a22");
     sceneRef.current = scene;
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000);
+    scene.userData.camera = camera;
     camera.position.set(900, 700, 1100);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
