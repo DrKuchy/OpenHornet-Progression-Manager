@@ -113,7 +113,7 @@ function makeGraph(data:ProjectData,focusId:string):{nodes:Node[];edges:Edge[]}{
   spanCache.set(g.id,result);return result;
  };
  const total=roots.reduce((n,g)=>n+measure(g),0)+rootFiles.length;
- const rootCenter=((Math.max(1,total)-1)*X_GAP)/2;
+ const rootCenter=Math.max(1,total)*X_GAP/2;
  nodes.push({id:"root",type:"folder",position:{x:rootCenter-NODE_WIDTH/2,y:0},sourcePosition:Position.Bottom,targetPosition:Position.Top,data:{label:"OpenHornet Project",color:"#83b99a",meta:groups.length+" folders · "+materials.length+" files"}});
  const addFolderEdge=(parent:string,child:string)=>edges.push({id:parent+"-"+child,source:parent,target:child,type:"smoothstep",style:{stroke:"#526d69",strokeWidth:1.7}});
  const addFileEdge=(parent:string,child:string)=>edges.push({id:parent+"-"+child,source:parent,target:child,sourceHandle:"files",targetHandle:"left",type:"fileSpine",style:{stroke:"#46565e",strokeWidth:1.55}});
