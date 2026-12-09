@@ -336,6 +336,7 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
         <button className={mode === "rotate" ? "active" : ""} onClick={() => setMode("rotate")}>Rotate</button>
         <button className={mode === "scale" ? "active" : ""} onClick={() => setMode("scale")}>Scale</button>
       </div>
+      <button onClick={focusAll} disabled={!parts.length}>Fit view</button>
       <button onClick={() => {
         const part = partsRef.current.find(item => item.id === selected);
         if (!part) return;
