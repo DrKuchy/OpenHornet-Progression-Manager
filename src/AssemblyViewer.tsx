@@ -281,9 +281,9 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
         }
         setStatus("Initializing OpenCascade WebAssembly…");
         const occt = await OcctJS({
-          locateFile(filename: string, scriptDirectory: string) {
-            if (filename === "occt-js.wasm") return occtWasmUrl;
-            return new URL(filename, scriptDirectory).toString();
+          locateFile(filename: string) {
+            if (filename.endsWith(".wasm")) return occtWasmUrl;
+            return filename;
           }
         });
         if (cancelled) return;
