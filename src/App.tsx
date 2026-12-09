@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import JSZip from "jszip";
-import ReactFlow, { Background, Controls, MiniMap, type Node, type Edge } from "reactflow";
+import ReactFlow, { Background, Controls, Handle, MiniMap, Position, type Node, type Edge } from "reactflow";
 import "reactflow/dist/style.css";
 import { Activity, Archive, CheckCircle2, Cloud, File, FileText, Folder, FolderOpen, FolderTree, GitBranch, HardDrive, LayoutDashboard, LockKeyhole, Package, Search, Settings, Upload, Wrench } from "lucide-react";
 import { categories, classifyFile } from "./classifier";
@@ -83,7 +83,7 @@ function makeGraph(data:ProjectData,selected:string):{nodes:Node[];edges:Edge[]}
  return{nodes,edges};
 }
 function fileColor(file:Material){const e=file.ext.toLowerCase();if(["step","stp","stl","obj","3mf","iges","igs","f3d","f3z","sldprt","sldasm"].includes(e))return{color:"#80b6e4",label:"CAD · "+e.toUpperCase()};if(["pdf","doc","docx","odt","txt","md"].includes(e))return{color:"#c5a0df",label:"DOCUMENT · "+e.toUpperCase()};if(["png","jpg","jpeg","webp","gif","bmp"].includes(e))return{color:"#e0bd79",label:"IMAGE · "+e.toUpperCase()};if(["dwg","dxf","svg"].includes(e))return{color:"#82c7c0",label:"DRAWING · "+e.toUpperCase()};if(["csv","xls","xlsx","ods"].includes(e))return{color:"#d5d080",label:"TABLE · "+e.toUpperCase()};if(["ino","c","cpp","h","py","js","ts","json","xml"].includes(e))return{color:"#8fc9a9",label:"CODE · "+e.toUpperCase()};return{color:"#aab6bd",label:e?e.toUpperCase():"FILE"};}
-function GraphNode({data,type}:{data:any;type?:string}){const folder=type==="folder";return <div className={folder?"graph-node folder-node":"graph-node file-node"} style={{"--node-accent":data.color} as React.CSSProperties}><span className="graph-node-icon">{folder?<Folder size={17}/>:<File size={16}/>}</span><span className="graph-node-text"><b>{data.label}</b><small>{data.meta}</small></span></div>}
+function GraphNode({data,type}:{data:any;type?:string}){const folder=type==="folder";return <div className={folder?"graph-node folder-node":"graph-node file-node"} style={{"--node-accent":data.color} as React.CSSProperties}><Handle type="target" position={Position.Left} className="graph-handle"/><span className="graph-node-icon">{folder?<Folder size={17}/>:<File size={16}/>}</span><span className="graph-node-text"><b>{data.label}</b><small>{data.meta}</small></span><Handle type="source" position={Position.Right} className="graph-handle"/></div>}
 function TreeFolder({group,groups,materials,depth,selected,onSelect}:{group:BuildGroup;groups:BuildGroup[];materials:Material[];depth:number;selected:string;onSelect:(id:string)=>void}){
  const [open,setOpen]=useState(depth<=2);
  const children=groups.filter(g=>g.parentId===group.id);
