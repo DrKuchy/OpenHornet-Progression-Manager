@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import JSZip from "jszip";
 import ReactFlow, { Background, Controls, MiniMap, type Node, type Edge } from "reactflow";
 import "reactflow/dist/style.css";
@@ -22,6 +22,7 @@ export default function App() {
  const [config,setConfig]=useState(()=>{try{return JSON.parse(localStorage.getItem("opm-config")||"null")||{owner:"DrKuchy",repo:"OpenHornet-Progression-Manager",branch:"main"}}catch{return {owner:"DrKuchy",repo:"OpenHornet-Progression-Manager",branch:"main"}}});
  const [token,setToken]=useState("");
  const zipRef=useRef<HTMLInputElement>(null);
+ useEffect(()=>{let cancelled=false;setMessage("Loading public project data…");loadProject({...config,token:""}).then(loaded=>{if(cancelled)return;if(loaded){saveLocal(loaded);setSelected(loaded.groups[0]?.id||"");setMessage("Public project data loaded.");}else setMessage("No published project data found yet.");}).catch(e=>{if(!cancelled)setMessage(e instanceof Error?e.message:"Could not load public project data.");});return()=>{cancelled=true;};},[]);
  const saveLocal=(next:ProjectData)=>{setData(next);localStorage.setItem("opm-data",JSON.stringify(next));};
  const total=data.groups.reduce((n,g)=>n+g.tasks.length,0), done=data.groups.reduce((n,g)=>n+g.tasks.filter(t=>t.done).length,0);
  const filtered=useMemo(()=>data.materials.filter(m=>(filter==="All categories"||m.category===filter)&&(`${m.name} ${m.path}`).toLowerCase().includes(query.toLowerCase())),[data.materials,filter,query]);
@@ -41,7 +42,7 @@ export default function App() {
  const update=(gid:string,patch:Partial<BuildGroup>)=>saveLocal({...data,groups:data.groups.map(g=>g.id===gid?{...g,...patch}:g)});
  const toggle=(gid:string,tid:string,checked:boolean)=>saveLocal({...data,groups:data.groups.map(g=>g.id===gid?{...g,tasks:g.tasks.map(t=>t.id===tid?{...t,done:checked}:t),status:g.tasks.every(t=>t.id===tid?checked:t.done)?"done":"active"}:g)});
  const category=(mid:string,c:Material["category"])=>saveLocal({...data,materials:data.materials.map(m=>m.id===mid?{...m,category:c}:m)});
- async function sync(mode:"load"|"save"){if(!token){setMessage("Enter your fine-grained GitHub token first.");return;}setBusy(true);try{const cfg:GitHubConfig={...config,token};if(mode==="save"){await saveProject(cfg,data);setMessage("Progress committed to the public repository.");}else{const loaded=await loadProject(cfg);if(loaded){saveLocal(loaded);setSelected(loaded.groups[0]?.id||"");setMessage("Shared progress loaded.");}else setMessage("No shared project data found yet.");}}catch(e){setMessage(e instanceof Error?e.message:"GitHub sync failed.");}finally{setBusy(false);}}
+ async function sync(mode:"load"|"save"){if(mode==="save"&&!token){setMessage("Enter your fine-grained GitHub token to publish changes.");return;}setBusy(true);try{const cfg:GitHubConfig={...config,token:mode==="save"?token:""};if(mode==="save"){await saveProject(cfg,data);setMessage("Progress committed to the public repository.");}else{const loaded=await loadProject(cfg);if(loaded){saveLocal(loaded);setSelected(loaded.groups[0]?.id||"");setMessage("Shared progress loaded.");}else setMessage("No shared project data found yet.");}}catch(e){setMessage(e instanceof Error?e.message:"GitHub sync failed.");}finally{setBusy(false);}}
  const nav:[Page,string,typeof LayoutDashboard][]=[["dashboard","Overview",LayoutDashboard],["tree","Build tree",GitBranch],["materials","Materials",Package],["tasks","Tasks",Wrench],["import","ZIP import",Archive],["settings","Settings",Settings]];
  const nodes:Node[]=data.groups.map((g,i)=>({id:g.id,position:{x:(i%3)*260,y:Math.floor(i/3)*145},data:{label:<div className="node-card"><b>{g.name}</b><span>{labels[g.status]}</span><small>{progressOf(g)}% complete</small></div>}}));
  const edges:Edge[]=data.groups.filter(g=>g.parentId).map(g=>({id:g.parentId+"-"+g.id,source:g.parentId!,target:g.id,type:"smoothstep"}));
