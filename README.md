@@ -1,40 +1,60 @@
 # OpenHornet Progression Manager (OPM)
 
-Öffentlicher Projekt- und Baufortschritts-Tracker für den OpenHornet-Cockpitbau. Die Web-App basiert auf React, TypeScript und Vite.
+Open-source project and build-progress tracker for OpenHornet cockpit builds. OPM is built with React, TypeScript and Vite.
 
-## Lokal starten
+## Use your own project copy
 
-Voraussetzung: Node.js 20 oder neuer.
+1. Open [the OPM repository](https://github.com/DrKuchy/OpenHornet-Progression-Manager).
+2. Click **Fork** to create your own copy under your GitHub account.
+3. (Optional) Enable GitHub Pages for your fork with **Settings → Pages → GitHub Actions**. The included workflow deploys the `development` branch.
+4. Open your deployed OPM instance, or run it locally.
+5. In **Settings**, enter the owner, repository and branch of your fork.
+6. Create a GitHub fine-grained personal access token for that repository. Grant **Contents: Read and write** and enter it in OPM.
+7. Import your OpenHornet ZIP or update your progress, then click **Publish progress**.
+
+When OPM is hosted on GitHub Pages, it detects the fork owner and repository from the Pages URL. Check the repository settings before publishing. When using the original public OPM website, change the repository fields to your own fork first.
+
+## Publishing and account ownership
+
+- Every user publishes to their own configured repository.
+- GitHub records the commit under the account that owns the personal access token.
+- Publishing to the original `DrKuchy/OpenHornet-Progression-Manager` repository is blocked in the app.
+- The token is held in browser memory only. It is not stored in local storage or committed to the repository.
+- Public repositories can be loaded without a token. A token is required to publish.
+- The app writes `openhornet-data.json` to the selected branch. Each fork therefore has its own independent progress data.
+- Do not share your personal access token. Use a fine-grained token restricted to your fork.
+
+## Local development
+
+Requirement: Node.js 20 or newer.
 
 ```powershell
 npm install
 npm run dev
 ```
 
-## Funktionen
+Build:
 
-- ZIP-Import der OpenHornet-Dateistruktur
-- Automatische Erkennung von Baugruppen und Materialien
-- Klassifizierung von CAD-Modellen, Zeichnungen, Schaltplänen, Anleitungen, Bildern und weiteren Dateien
-- Visueller Baugruppenbaum und Aufgabenfortschritt
-- Lokaler Browser-Speicher sowie JSON-Backup
-- Öffentliche GitHub-Datensynchronisierung
+```powershell
+npm run build
+```
 
-## Öffentliche Projektdaten
+## Features
 
-Die App liest `openhornet-data.json` aus dem öffentlichen Repository ohne Token. Dadurch können Besucher den offiziellen Fortschritt ansehen. Zum Veröffentlichen von Änderungen ist ein Fine-grained Personal Access Token mit `Contents: Read and write` für genau dieses Repository erforderlich. Der Token wird nur im Arbeitsspeicher gehalten und niemals in localStorage oder im Quellcode gespeichert. Besucher ohne Schreibberechtigung können das Original-Repository nicht verändern.
+- ZIP import and local analysis of the OpenHornet file structure
+- Automatic grouping of assemblies and materials
+- Classification of CAD models, drawings, wiring diagrams, manuals, images and other files
+- Interactive visual assembly graph and task progress
+- Local browser workspace and JSON backup
+- Per-user GitHub synchronization
 
-In der App sind Repository-Owner, Repository und Branch bereits auf `DrKuchy / OpenHornet-Progression-Manager / main` voreingestellt.
+## Data and privacy
 
-## GitHub Pages
+ZIP archives are processed locally in the browser. Original archive contents, CAD models and documents are not uploaded. Only the generated project metadata and progress JSON are published to the user's configured repository.
 
-Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `main` und veröffentlicht sie über GitHub Pages. Unter **Settings → Pages** muss als Build and deployment source **GitHub Actions** ausgewählt sein.
+Progress is stored as one JSON file. Concurrent edits from multiple browser sessions can overwrite each other; automatic merge conflict resolution is not currently implemented.
 
-Nach erfolgreichem Deployment ist die Website voraussichtlich unter `https://drkuchy.github.io/OpenHornet-Progression-Manager/` erreichbar.
+## Development branch and deployment
 
-## Grenzen von Version 0.1
+The active development branch is `development`. The GitHub Actions workflow builds and deploys this branch to GitHub Pages. Configure **Settings → Pages → GitHub Actions** in the repository.
 
-- Die ZIP wird lokal im Browser verarbeitet; ZIP- und CAD-Dateiinhalte werden nicht hochgeladen.
-- CAD- und Zeichnungsdateien werden erkannt und gelistet, aber noch nicht direkt gerendert.
-- Die automatisch erzeugten Arbeitsschritte sind ein Ausgangspunkt und müssen an die reale Montage angepasst werden.
-- Projektdaten werden als einzelne JSON-Datei synchronisiert; parallele Merge-Konflikte werden noch nicht automatisch aufgelöst.
