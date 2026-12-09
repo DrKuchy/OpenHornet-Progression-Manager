@@ -70,12 +70,16 @@ async function parseAsset(asset: StoredCadAsset, occt: any): Promise<THREE.Group
   const buffer = await asset.blob.arrayBuffer();
   if (["step", "stp", "iges", "igs"].includes(extension)) {
     const format = ["step", "stp"].includes(extension) ? "step" : "iges";
+    // A deflection of 0.0015 creates unnecessarily dense meshes for a browser
+    // viewer. Scale tessellation with source size to keep large assemblies usable.
+    const sizeMB = asset.blob.size / (1024 * 1024);
+    const linearDeflection = sizeMB > 100 ? 0.025 : sizeMB > 30 ? 0.018 : sizeMB > 8 ? 0.012 : 0.008;
     const result = occt.ReadFile(format, new Uint8Array(buffer), {
       rootMode: "multiple-shapes",
       linearUnit: "millimeter",
       linearDeflectionType: "bounding_box_ratio",
-      linearDeflection: 0.0015,
-      angularDeflection: 0.5,
+      linearDeflection,
+      angularDeflection: 0.45,
       readNames: true,
       colorMode: "source"
     });
@@ -151,15 +155,21 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000);
     scene.userData.camera = camera;
     camera.position.set(900, 700, 1100);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const renderer = new THREE.WebGLRenderer({
+      antialias: false,
+      alpha: false,
+      powerPreference: "high-performance",
+      stencil: false,
+      depth: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     host.appendChild(renderer.domElement);
     const orbit = new OrbitControls(camera, renderer.domElement);
-    orbit.enableDamping = true;
-    orbit.dampingFactor = 0.07;
+    // Render only when something changes instead of burning a frame every tick.
+    orbit.enableDamping = false;
     orbitRef.current = orbit;
     scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x25313b, 2.0));
     const key = new THREE.DirectionalLight(0xffffff, 2.4);
@@ -172,8 +182,18 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
     scene.add(grid);
     const axes = new THREE.AxesHelper(180);
     scene.add(axes);
+    let renderRequest = 0;
+    const invalidate = () => {
+      if (renderRequest) return;
+      renderRequest = requestAnimationFrame(() => {
+        renderRequest = 0;
+        renderer.render(scene, camera);
+      });
+    };
+    orbit.addEventListener("change", invalidate);
     const gizmo = new TransformControls(camera, renderer.domElement);
     gizmo.setMode(mode);
+    gizmo.addEventListener("change", invalidate);
     let pendingTransform: AssemblyTransform | null = null;
     let pendingId = "";
     gizmo.addEventListener("dragging-changed", event => {
@@ -205,19 +225,14 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
+      invalidate();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(host);
     resize();
-    let frame = 0;
-    const render = () => {
-      frame = requestAnimationFrame(render);
-      orbit.update();
-      renderer.render(scene, camera);
-    };
-    render();
+    invalidate();
     return () => {
-      cancelAnimationFrame(frame);
+      if (renderRequest) cancelAnimationFrame(renderRequest);
       observer.disconnect();
       gizmo.detach();
       gizmo.dispose();
@@ -289,6 +304,7 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
         if (cancelled) return;
         const loaded: LoadedPart[] = [];
         const failures: string[] = [];
+        let completed = 0;
         for (const asset of supported) {
           try {
             setStatus("Loading " + asset.name + "…");
@@ -296,14 +312,58 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
             object.name = asset.name;
             object.userData.assetPath = asset.path;
             applyStoredTransform(object, transformsRef.current[asset.path]);
-            scene.add(object);
             loaded.push({ id: asset.path, name: asset.name, object });
           } catch (error) {
             failures.push(asset.name + ": " + (error instanceof Error ? error.message : "Import failed"));
           }
+          completed++;
+          setStatus(`Processed ${completed}/${supported.length} CAD files…`);
+          // Yield between files so the browser can update progress and respond.
+          await new Promise<void>(resolve => window.setTimeout(resolve, 0));
           if (cancelled) return;
         }
         if (cancelled) return;
+
+        // Separate exports often all have a local origin at (0,0,0), so they
+        // overlap even though no assembly placement data exists. Detect that
+        // case and create a reversible exploded layout instead of stacking them.
+        const withoutSavedPlacement = loaded.filter(part => !transformsRef.current[part.id]);
+        let autoSpaced = false;
+        if (withoutSavedPlacement.length > 1) {
+          const boxes = withoutSavedPlacement.map(part => new THREE.Box3().setFromObject(part.object));
+          const centers = boxes.map(box => box.getCenter(new THREE.Vector3()));
+          const maxExtent = Math.max(1, ...boxes.map(box => {
+            const size = box.getSize(new THREE.Vector3());
+            return Math.max(size.x, size.y, size.z);
+          }));
+          const centerSpread = Math.max(...centers.map(center => center.length()));
+          if (centerSpread < maxExtent * 0.2) {
+            let cursorX = 0;
+            let cursorZ = 0;
+            let rowDepth = 0;
+            const rowLimit = maxExtent * Math.sqrt(withoutSavedPlacement.length) * 2.5;
+            for (let i = 0; i < withoutSavedPlacement.length; i++) {
+              const part = withoutSavedPlacement[i];
+              const box = boxes[i];
+              const size = box.getSize(new THREE.Vector3());
+              const center = box.getCenter(new THREE.Vector3());
+              const width = Math.max(size.x, maxExtent * 0.04);
+              const depth = Math.max(size.z, maxExtent * 0.04);
+              if (cursorX > 0 && cursorX + width > rowLimit) {
+                cursorX = 0;
+                cursorZ += rowDepth + maxExtent * 0.12;
+                rowDepth = 0;
+              }
+              part.object.position.x += cursorX + width / 2 - center.x;
+              part.object.position.y -= center.y;
+              part.object.position.z += cursorZ + depth / 2 - center.z;
+              cursorX += width + maxExtent * 0.12;
+              rowDepth = Math.max(rowDepth, depth);
+            }
+            autoSpaced = true;
+          }
+        }
+        for (const part of loaded) scene.add(part.object);
         partsRef.current = loaded;
         setParts(loaded);
         setErrors(failures);
@@ -326,7 +386,9 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
             activeCamera.updateProjectionMatrix();
           }
           if (orbitRef.current) orbitRef.current.target.copy(center);
-          setStatus(loaded.length + " CAD file(s) loaded. Original coordinates retained where present.");
+          setStatus(loaded.length + " CAD file(s) loaded." + (autoSpaced
+            ? " Parts without assembly placement data were automatically spaced out; arrange them into the final assembly manually."
+            : " Original assembly coordinates retained where present."));
         } else {
           setStatus("No CAD geometry could be loaded.");
         }
