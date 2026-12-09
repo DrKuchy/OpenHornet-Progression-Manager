@@ -274,6 +274,7 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
       camera.lookAt(center);
     }
     if (orbitRef.current) orbitRef.current.target.copy(center);
+    (scene.userData.invalidate as (() => void) | undefined)?.();
   }, []);
 
   useEffect(() => {
@@ -388,6 +389,7 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
             activeCamera.updateProjectionMatrix();
           }
           if (orbitRef.current) orbitRef.current.target.copy(center);
+          (scene.userData.invalidate as (() => void) | undefined)?.();
           setStatus(loaded.length + " CAD file(s) loaded." + (autoSpaced
             ? " Parts without assembly placement data were automatically spaced out; arrange them into the final assembly manually."
             : " Original assembly coordinates retained where present."));
