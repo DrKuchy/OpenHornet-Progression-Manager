@@ -56,3 +56,31 @@
 /* Top-down fan layout: compact siblings with progressively wider branches. */
 .flow .react-flow__node{transition:transform .18s ease,opacity .18s ease}
 .flow .react-flow__edge path{stroke-width:1.8}
+
+/* Interactive 3D-style build explorer */
+.dashboard-3d{padding:16px 18px 10px}
+.dashboard-3d-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dashboard-3d-heading h3{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.dashboard-3d-heading button{display:inline-flex;align-items:center;gap:7px;background:#243a35;border:1px solid #456c59;color:#cfe6d6;border-radius:5px;padding:8px 11px;font-size:10px}
+.three-d-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px}
+.three-d-toolbar>div{display:flex;gap:6px;flex-wrap:wrap}
+.three-d-toolbar>span,.task-count{font:10px 'IBM Plex Mono';color:#879ba5}
+.view-mode{background:#111c24;border:1px solid #3a4b56;color:#aab9c1;border-radius:5px;padding:7px 12px;font-size:10px}
+.view-mode.active{background:#2c493d;border-color:#659274;color:#e0f0e5}
+.three-d-scene{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:26px 22px;align-items:center;min-height:250px;padding:24px 18px 35px;background:radial-gradient(ellipse at 50% 40%,#1d3035 0%,#111a22 72%);border:1px solid #2b3b46;border-radius:7px;perspective:1000px;overflow:hidden}
+.three-d-block{--accent:#78ad91;position:relative;min-height:82px;padding:13px 14px 12px;background:linear-gradient(145deg,#29483b,#1a2a30);border:1px solid color-mix(in srgb,var(--accent) 70%,#25343b);border-left:4px solid var(--accent);border-radius:5px;box-shadow:0 13px 0 #10191e,0 17px 20px #0006;transform:translateY(calc(var(--depth)*5px)) rotateX(13deg) rotateY(-10deg);transform-style:preserve-3d;transition:transform .2s ease,box-shadow .2s ease}
+.three-d-block:nth-child(3n+2){--accent:#82acd2;background:linear-gradient(145deg,#2b4054,#1b2932)}
+.three-d-block:nth-child(3n){--accent:#c5a36d;background:linear-gradient(145deg,#4b3d2a,#292a29)}
+.three-d-block:hover{transform:translateY(-5px) rotateX(7deg) rotateY(-5deg);box-shadow:0 18px 0 #10191e,0 24px 25px #0008}
+.three-d-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.three-d-top b{font-size:11px;line-height:1.4;color:#e4edf0;overflow-wrap:anywhere}
+.three-d-top span{font:10px 'IBM Plex Mono';color:var(--accent);white-space:nowrap}
+.three-d-front{display:grid;gap:7px;margin-top:12px;color:#91a5ad;font:9px 'IBM Plex Mono'}
+.three-d-front i{display:block;height:4px;background:#101b21;border-radius:4px;overflow:hidden}
+.three-d-front em{display:block;height:100%;background:var(--accent);border-radius:4px}
+.scene-front .three-d-block{transform:none;box-shadow:0 5px 14px #0004}
+.scene-top .three-d-block{transform:rotateX(28deg) rotateZ(-3deg);box-shadow:0 20px 20px #0006}
+.three-d-wrap.compact .three-d-scene{min-height:220px;max-height:330px}
+.three-d-wrap.compact .three-d-block{min-height:70px}
+.task-count{align-self:center}
+@media(max-width:650px){.three-d-scene{grid-template-columns:1fr;gap:15px;padding:17px}.three-d-toolbar{align-items:flex-start;flex-direction:column}.dashboard-3d-heading{align-items:flex-start;flex-direction:column}.dashboard-3d-heading h3{margin-bottom:0}}
