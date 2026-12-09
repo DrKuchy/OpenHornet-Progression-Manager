@@ -81,7 +81,7 @@ export default function App() {
    const reuseAssemblyProject=data.projectName===projectName&&!!data.assemblyProjectId;
    const assemblyProjectId=reuseAssemblyProject?data.assemblyProjectId!:uid();
    const assemblyTransforms=reuseAssemblyProject?(data.assemblyTransforms||{}):{};
-   const cadExtensions=new Set(["step","stp","iges","igs","stl","obj","glb","gltf"]);
+   const cadExtensions=new Set(["step","stp","iges","igs","stl","obj","glb"]);
    const cadFiles:Array<{path:string;name:string;blob:Blob}>=[];
    for(const path of paths){const ext=path.split(".").pop()?.toLowerCase()||"";if(cadExtensions.has(ext)){cadFiles.push({path,name:path.split("/").pop()||path,blob:await zip.files[path].async("blob")});}}
    await saveCadFiles(assemblyProjectId,cadFiles);
