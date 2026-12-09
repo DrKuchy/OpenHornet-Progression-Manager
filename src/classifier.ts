@@ -8,15 +8,15 @@ export function classifyFile(path: string): MaterialCategory {
   const inElectronicsFolder = parts.some(part => part.toLowerCase() === "ohe_electronics");
 
   // In OpenHornet source files, PDF classification is determined by its parent folder.
-  if (ext === "pdf") return inElectronicsFolder ? "Schaltplan" : "Anleitung";
-  if (["step","stp","stl","obj","fbx","blend","3mf","iges","igs"].includes(ext)) return "CAD-Modell";
-  if (["dxf","dwg","svg"].includes(ext)) return "Technische Zeichnung";
+  if (ext === "pdf") return inElectronicsFolder ? "Wiring Diagram" : "Assembly Instructions";
+  if (["step","stp","stl","obj","fbx","blend","3mf","iges","igs"].includes(ext)) return "CAD Model";
+  if (["dxf","dwg","svg"].includes(ext)) return "Technical Drawing";
   if (["ino","cpp","c","h","hpp","py","js","ts"].includes(ext)) return "Firmware / Code";
-  if (["png","jpg","jpeg","webp","gif","bmp","tif","tiff"].includes(ext)) return "Bild / Referenz";
-  if (["xlsx","xls","csv","ods"].includes(ext)) return "Tabelle / Stückliste";
+  if (["png","jpg","jpeg","webp","gif","bmp","tif","tiff"].includes(ext)) return "Image / Reference";
+  if (["xlsx","xls","csv","ods"].includes(ext)) return "Spreadsheet / Bill of Materials";
   if (/wiring|electrical|schematic|circuit|schalt|pinout|connector/.test(all)) return "Schaltplan";
   if (/assembly|instruction|manual|guide|install|montage|anleitung|how.?to/.test(all)) return "Anleitung";
   if (["md","txt","doc","docx","rtf"].includes(ext)) return "Dokument";
-  return "Sonstige Datei";
+  return "Other File";
 }
 export const categories: MaterialCategory[] = ["CAD-Modell","Technische Zeichnung","Anleitung","Schaltplan","Bild / Referenz","Firmware / Code","Tabelle / Stückliste","Dokument","Sonstige Datei"];
