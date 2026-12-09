@@ -101,14 +101,14 @@ function makeGraph(data:ProjectData,focusId:string):{nodes:Node[];edges:Edge[]}{
  const visibleFiles=(id:string)=>focused&&!subtree.has(id)?[]:files(id);
  const roots=focused?(pathToFocus.length?[byId.get(pathToFocus[0])!]:[]):children("").filter(g=>!g.parentId);
  const rootFiles=focused?[]:files("");
- const FILE_COLUMN_THRESHOLD=10, X_GAP=250, Y_GAP=160, FILE_GAP=66, NODE_WIDTH=204, FILE_WIDTH=190;
+ const X_GAP=225, Y_GAP=132, FILE_GAP=54, NODE_WIDTH=204, FILE_WIDTH=190;
  // A folder with many files reserves one horizontal slot; its files form a vertical column.
  const spanCache=new Map<string,number>();
  const measure=(g:BuildGroup):number=>{
   const cached=spanCache.get(g.id);if(cached!==undefined)return cached;
   const childSpan=visibleChildren(g.id).reduce((n,c)=>n+measure(c),0);
   const ownFiles=visibleFiles(g.id).length;
-  const fileSpan=ownFiles>FILE_COLUMN_THRESHOLD?1:ownFiles;
+  const fileSpan=ownFiles>0?1:0;
   const result=Math.max(1,childSpan+fileSpan);
   spanCache.set(g.id,result);return result;
  };
@@ -118,13 +118,15 @@ function makeGraph(data:ProjectData,focusId:string):{nodes:Node[];edges:Edge[]}{
  const addFolderEdge=(parent:string,child:string)=>edges.push({id:parent+"-"+child,source:parent,target:child,type:"smoothstep",style:{stroke:"#526d69",strokeWidth:1.7}});
  const addFileEdge=(parent:string,child:string)=>edges.push({id:parent+"-"+child,source:parent,target:child,sourceHandle:"files",targetHandle:"left",type:"fileSpine",style:{stroke:"#46565e",strokeWidth:1.55}});
  const placeFiles=(list:Material[],parent:string,startSlot:number,level:number)=>{
-  if(list.length>FILE_COLUMN_THRESHOLD){
-   const center=(startSlot+0.5)*X_GAP;
-   list.forEach((file,i)=>{const id="file-"+file.id,fc=fileColor(file);nodes.push({id,type:"file",position:{x:center-FILE_WIDTH/2,y:level*Y_GAP+i*FILE_GAP},targetPosition:Position.Left,sourcePosition:Position.Right,data:{label:file.name,color:fc.color,meta:fc.label}});addFileEdge(parent,id);});
-   return 1;
-  }
-  list.forEach((file,i)=>{const id="file-"+file.id,fc=fileColor(file),center=(startSlot+i+0.5)*X_GAP;nodes.push({id,type:"file",position:{x:center-FILE_WIDTH/2,y:level*Y_GAP},targetPosition:Position.Left,sourcePosition:Position.Right,data:{label:file.name,color:fc.color,meta:fc.label}});addFileEdge(parent,id);});
-  return list.length;
+  // Every folder gets one compact file column, regardless of how many files it contains.
+  // This keeps the graph narrow; files never consume horizontal layout slots.
+  const center=(startSlot+0.5)*X_GAP;
+  list.forEach((file,i)=>{
+   const id="file-"+file.id,fc=fileColor(file);
+   nodes.push({id,type:"file",position:{x:center-FILE_WIDTH/2,y:level*Y_GAP+i*FILE_GAP},targetPosition:Position.Left,sourcePosition:Position.Right,data:{label:file.name,color:fc.color,meta:fc.label}});
+   addFileEdge(parent,id);
+  });
+  return 1;
  };
  const place=(g:BuildGroup,level:number,parent:string,startSlot:number)=>{
   const childGroups=visibleChildren(g.id),ownFiles=visibleFiles(g.id),width=measure(g);
