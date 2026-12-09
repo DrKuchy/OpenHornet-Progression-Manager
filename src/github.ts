@@ -15,6 +15,15 @@ export async function loadProject(config: GitHubConfig): Promise<ProjectData | n
   } catch (e) { if (e instanceof Error && e.message.includes("404")) return null; throw e; }
 }
 export async function saveProject(config: GitHubConfig, data: ProjectData) {
+  if (!config.owner.trim() || !config.repo.trim() || !config.branch.trim()) {
+    throw new Error("Repository owner, name and branch are required.");
+  }
+  if (config.owner.toLowerCase() === "drkuchy" && config.repo.toLowerCase() === "openhornet-progression-manager") {
+    throw new Error("Publishing to the original OpenHornet project is disabled. Publish to your own fork instead.");
+  }
+  if (!config.token) {
+    throw new Error("A GitHub token with Contents read/write permission is required.");
+  }
   const base = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${path}`;
   let sha: string | undefined;
   try { sha = (await api(`${base}?ref=${encodeURIComponent(config.branch)}`,config.token)).sha; }
