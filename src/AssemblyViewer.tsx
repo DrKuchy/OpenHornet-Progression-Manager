@@ -17,6 +17,64 @@ type Props = {
   onTransformsChange: (transforms: Record<string, AssemblyTransform>) => void;
 };
 type LoadedPart = { id: string; name: string; object: THREE.Group };
+type PartTreeFolder = { name: string; path: string; folders: PartTreeFolder[]; parts: LoadedPart[] };
+
+function buildPartTree(parts: LoadedPart[]): PartTreeFolder[] {
+  const root: PartTreeFolder = { name: "", path: "", folders: [], parts: [] };
+  const folders = new Map<string, PartTreeFolder>();
+  for (const part of parts) {
+    const segments = part.id.split("/").filter(Boolean);
+    const fileName = segments.pop();
+    let parent = root;
+    let path = "";
+    for (const segment of segments) {
+      path = path ? path + "/" + segment : segment;
+      let folder = folders.get(path);
+      if (!folder) {
+        folder = { name: segment, path, folders: [], parts: [] };
+        folders.set(path, folder);
+        parent.folders.push(folder);
+      }
+      parent = folder;
+    }
+    if (fileName) parent.parts.push(part);
+  }
+  const sort = (items: PartTreeFolder[]) => {
+    items.sort((a, b) => a.name.localeCompare(b.name));
+    for (const folder of items) {
+      folder.parts.sort((a, b) => a.name.localeCompare(b.name));
+      sort(folder.folders);
+    }
+  };
+  sort(root.folders);
+  root.parts.sort((a, b) => a.name.localeCompare(b.name));
+  return root.folders;
+}
+
+function PartTreeBranch({ folder, depth, selected, onSelect }: {
+  folder: PartTreeFolder;
+  depth: number;
+  selected: string;
+  onSelect: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="part-tree-branch">
+      <button className="part-tree-folder" style={{ paddingLeft: 8 + depth * 12 }} onClick={() => setOpen(value => !value)} title={folder.path}>
+        <span>{open ? "▾" : "▸"}</span><span>▰</span><b>{folder.name}</b>
+        <small>{folder.folders.length + folder.parts.length}</small>
+      </button>
+      {open && <div>
+        {folder.folders.map(child => <PartTreeBranch key={child.path} folder={child} depth={depth + 1} selected={selected} onSelect={onSelect} />)}
+        {folder.parts.map(part => (
+          <button key={part.id} className={selected === part.id ? "part-tree-file selected" : "part-tree-file"} style={{ paddingLeft: 22 + depth * 12 }} onClick={() => onSelect(part.id)} title={part.id}>
+            <span>◇</span><b>{part.name}</b>
+          </button>
+        ))}
+      </div>}
+    </div>
+  );
+}
 
 const CAD_EXTENSIONS = new Set(["step", "stp", "iges", "igs", "stl", "obj", "glb"]);
 const identity = (): AssemblyTransform => ({ position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] });
@@ -406,7 +464,7 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
     return () => { cancelled = true; };
   }, [projectId, materials]);
 
-  return <div className="assembly-workspace">
+  const partTree = buildPartTree(parts);\n\n  return <div className="assembly-workspace">
     <div className="assembly-toolbar">
       <div className="assembly-modes">
         <button className={mode === "translate" ? "active" : ""} onClick={() => setMode("translate")}>Move</button>
@@ -427,9 +485,9 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
     </div>
     <div className="assembly-layout">
       <aside className="assembly-parts">
-        <strong>CAD parts</strong>
-        {parts.map(part => <button key={part.id} className={selected === part.id ? "selected" : ""} onClick={() => setSelected(part.id)} title={part.id}>{part.name}</button>)}
-        {!parts.length && <p>Parts from the imported ZIP will appear here.</p>}
+        <strong>CAD assembly tree</strong>
+        {partTree.map(folder => <PartTreeBranch key={folder.path} folder={folder} depth={0} selected={selected} onSelect={setSelected} />)}
+        {!parts.length && <p>CAD files from the imported ZIP will appear here, nested by their actual folders.</p>}
         <small>STEP / STP · IGES / IGS · STL · OBJ · GLB</small>
       </aside>
       <div className="assembly-viewport" ref={hostRef}>
