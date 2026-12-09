@@ -18,7 +18,7 @@ type Props = {
 };
 type LoadedPart = { id: string; name: string; object: THREE.Group };
 
-const CAD_EXTENSIONS = new Set(["step", "stp", "iges", "igs", "stl", "obj", "glb", "gltf"]);
+const CAD_EXTENSIONS = new Set(["step", "stp", "iges", "igs", "stl", "obj", "glb"]);
 const identity = (): AssemblyTransform => ({ position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] });
 
 function applyStoredTransform(object: THREE.Object3D, transform?: AssemblyTransform) {
@@ -52,8 +52,9 @@ function meshFromGeometry(source: any, materials: any[] = []) {
 function makeOcctNode(node: any, geometries: any[], materials: any[]): THREE.Group {
   const group = new THREE.Group();
   group.name = node.name || "CAD component";
-  if (Array.isArray(node.transform) && node.transform.length === 16) {
-    group.matrix.fromArray(node.transform);
+  const transformValues = Array.isArray(node.transform) ? node.transform : ArrayBuffer.isView(node.transform) ? Array.from(node.transform as ArrayLike<number>) : null;
+  if (transformValues?.length === 16) {
+    group.matrix.fromArray(transformValues);
     group.matrixAutoUpdate = false;
   }
   for (const meshIndex of node.meshes || []) {
@@ -112,7 +113,7 @@ async function parseAsset(asset: StoredCadAsset, occt: any): Promise<THREE.Group
     });
     return root;
   }
-  if (extension === "glb" || extension === "gltf") {
+  if (extension === "glb") {
     const loader = new GLTFLoader();
     const gltf = await new Promise<any>((resolve, reject) => loader.parse(buffer, "", resolve, reject));
     gltf.scene.name = asset.name;
@@ -363,7 +364,7 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
         <strong>CAD parts</strong>
         {parts.map(part => <button key={part.id} className={selected === part.id ? "selected" : ""} onClick={() => setSelected(part.id)} title={part.id}>{part.name}</button>)}
         {!parts.length && <p>Parts from the imported ZIP will appear here.</p>}
-        <small>STEP / STP · IGES / IGS · STL · OBJ · GLB / GLTF</small>
+        <small>STEP / STP · IGES / IGS · STL · OBJ · GLB</small>
       </aside>
       <div className="assembly-viewport" ref={hostRef}>
         {!parts.length && <div className="assembly-empty">{busy ? "Preparing CAD viewer…" : status}</div>}
