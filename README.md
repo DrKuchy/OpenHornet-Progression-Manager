@@ -1,48 +1,40 @@
-# OpenHornet Progression Manager
+# OpenHornet Progression Manager (OPM)
 
-**OPM** is a public progress-tracking workspace for the OpenHornet cockpit build. It combines a visual build tree, structured assembly tasks, material/file classification and project progress tracking.
+Öffentlicher Projekt- und Baufortschritts-Tracker für den OpenHornet-Cockpitbau. Die Web-App basiert auf React, TypeScript und Vite.
 
-## Run locally
+## Lokal starten
 
-Requirements: Node.js 20+ and Git.
+Voraussetzung: Node.js 20 oder neuer.
 
 ```powershell
 npm install
 npm run dev
 ```
 
-## Import the OpenHornet source archive
+## Funktionen
 
-Open **ZIP Import** in the app and select the OpenHornet folder archive. The app reads the folder structure locally in the browser, detects file types, proposes build groups and classifies manuals, drawings, CAD files, images, firmware and other documents. The proposed assembly order is a starting point and should be reviewed against the actual OpenHornet documentation.
+- ZIP-Import der OpenHornet-Dateistruktur
+- Automatische Erkennung von Baugruppen und Materialien
+- Klassifizierung von CAD-Modellen, Zeichnungen, Schaltplänen, Anleitungen, Bildern und weiteren Dateien
+- Visueller Baugruppenbaum und Aufgabenfortschritt
+- Lokaler Browser-Speicher sowie JSON-Backup
+- Öffentliche GitHub-Datensynchronisierung
 
-ZIP contents are not uploaded automatically. The app initially stores project metadata and file structure, not the original binary CAD or archive contents.
+## Öffentliche Projektdaten
 
-## Public progress and editing
+Die App liest `openhornet-data.json` aus dem öffentlichen Repository ohne Token. Dadurch können Besucher den offiziellen Fortschritt ansehen. Zum Veröffentlichen von Änderungen ist ein Fine-grained Personal Access Token mit `Contents: Read and write` für genau dieses Repository erforderlich. Der Token wird nur im Arbeitsspeicher gehalten und niemals in localStorage oder im Quellcode gespeichert. Besucher ohne Schreibberechtigung können das Original-Repository nicht verändern.
 
-The repository is public, so visitors can view the source and the published project data. Only repository collaborators with write permission can change the official project state.
+In der App sind Repository-Owner, Repository und Branch bereits auf `DrKuchy / OpenHornet-Progression-Manager / main` voreingestellt.
 
-The app's GitHub synchronization uses a fine-grained personal access token entered by the owner in Settings. The token is held in memory only and is not saved to browser storage or committed to this repository. For security, grant only **Contents: Read and write** access to this repository. Never paste a token into source code, a committed configuration file or an issue.
+## GitHub Pages
 
-The shared project data is stored in `openhornet-data.json` in this repository. Visitors can read the public data; they cannot modify the official copy without repository write access.
+Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `main` und veröffentlicht sie über GitHub Pages. Unter **Settings → Pages** muss als Build and deployment source **GitHub Actions** ausgewählt sein.
 
-## Publish with GitHub Pages
+Nach erfolgreichem Deployment ist die Website voraussichtlich unter `https://drkuchy.github.io/OpenHornet-Progression-Manager/` erreichbar.
 
-1. Open **Settings → Pages** in this repository.
-2. Select **GitHub Actions** as the build and deployment source.
-3. Pushes to `main` trigger the workflow in `.github/workflows/deploy.yml`.
-4. The app will be published at:
+## Grenzen von Version 0.1
 
-   https://drkuchy.github.io/OpenHornet-Progression-Manager/
-
-## Current scope and limitations
-
-- ZIP parsing and file classification are heuristic; verify the generated build groups and tasks.
-- PDF content is not semantically analyzed.
-- CAD formats such as STEP, STL, DWG and DXF are detected and listed but are not rendered in 3D yet.
-- Original ZIP and CAD binary files are not uploaded to GitHub.
-- The generated assembly plan is a proposal, not an authoritative OpenHornet assembly sequence.
-- Concurrent editing and merge-conflict resolution are not implemented yet.
-
-## Tech stack
-
-React, TypeScript, Vite, React Flow, JSZip and Lucide.
+- Die ZIP wird lokal im Browser verarbeitet; ZIP- und CAD-Dateiinhalte werden nicht hochgeladen.
+- CAD- und Zeichnungsdateien werden erkannt und gelistet, aber noch nicht direkt gerendert.
+- Die automatisch erzeugten Arbeitsschritte sind ein Ausgangspunkt und müssen an die reale Montage angepasst werden.
+- Projektdaten werden als einzelne JSON-Datei synchronisiert; parallele Merge-Konflikte werden noch nicht automatisch aufgelöst.
