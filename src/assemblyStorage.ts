@@ -19,12 +19,17 @@ function openDatabase(): Promise<IDBDatabase> {
 }
 
 export async function saveCadFiles(projectId: string, files: Array<{ path: string; name: string; blob: Blob }>) {
-  if (!projectId || !files.length) return;
+  if (!projectId) return;
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
     const store = tx.objectStore(STORE_NAME);
-    for (const file of files) store.put({ projectId, ...file });
+    const cursorRequest = store.index("projectId").openCursor(projectId);
+    cursorRequest.onsuccess = () => {
+      const cursor = cursorRequest.result;
+      if (cursor) { cursor.delete(); cursor.continue(); }
+      else for (const file of files) store.put({ projectId, ...file });
+    };
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error("Could not save CAD files locally."));
     tx.onabort = () => reject(tx.error || new Error("CAD file storage transaction was aborted."));
