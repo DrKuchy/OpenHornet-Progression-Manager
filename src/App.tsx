@@ -77,13 +77,16 @@ export default function App() {
    for(const p of paths){const parts=p.split("/").filter(Boolean);if(parts.length===1)folders.add("Other files");else for(let i=1;i<parts.length;i++)folders.add(parts.slice(0,i).join("/"));}
    const map=new Map<string,BuildGroup>();
    const groups=[...folders].sort((a,b)=>a.split("/").length-b.split("/").length||a.localeCompare(b)).map(path=>{const parts=path.split("/"),parent=parts.length>1?parts.slice(0,-1).join("/"):null;const g:BuildGroup={id:uid(),name:parts.at(-1)!,path,parentId:parent?map.get(parent)?.id||null:null,status:"planned",tasks:["Review source files","Identify required components","Prepare assembly","Complete assembly","Verify integration"].map(title=>({id:uid(),title,done:false}))};map.set(path,g);return g;});
-   const assemblyProjectId=uid();
+   const projectName=file.name.replace(/\.zip$/i,"");
+   const reuseAssemblyProject=data.projectName===projectName&&!!data.assemblyProjectId;
+   const assemblyProjectId=reuseAssemblyProject?data.assemblyProjectId!:uid();
+   const assemblyTransforms=reuseAssemblyProject?(data.assemblyTransforms||{}):{};
    const cadExtensions=new Set(["step","stp","iges","igs","stl","obj","glb","gltf"]);
    const cadFiles:Array<{path:string;name:string;blob:Blob}>=[];
    for(const path of paths){const ext=path.split(".").pop()?.toLowerCase()||"";if(cadExtensions.has(ext)){cadFiles.push({path,name:path.split("/").pop()||path,blob:await zip.files[path].async("blob")});}}
    await saveCadFiles(assemblyProjectId,cadFiles);
    const materials:Material[]=paths.map(path=>{const parts=path.split("/"),folder=parts.length>1?parts.slice(0,-1).join("/"):"Other files",name=parts.at(-1)!,entry=zip.files[path];return{id:uid(),name,path,ext:name.includes(".")?name.split(".").pop()!.toLowerCase():"",category:classifyFile(path),size:(entry as any)._data?.uncompressedSize||0,groupId:map.get(folder)?.id||""};});
-   const next={schemaVersion:2 as const,projectName:file.name.replace(/\.zip$/i,""),importedAt:new Date().toISOString(),groups,materials,assemblyProjectId,assemblyTransforms:{}};saveLocal(next);setSelected(groups[0]?.id||"");setGraphFocus("root");setPage("dashboard");setMessage(`Imported ${materials.length} files across ${groups.length} groups.`);
+   const next={schemaVersion:2 as const,projectName,importedAt:new Date().toISOString(),groups,materials,assemblyProjectId,assemblyTransforms};saveLocal(next);setSelected(groups[0]?.id||"");setGraphFocus("root");setPage("dashboard");setMessage(`Imported ${materials.length} files across ${groups.length} groups.`);
   }catch(e){setMessage(e instanceof Error?e.message:"Could not read ZIP archive.");}finally{setBusy(false);if(zipRef.current)zipRef.current.value="";}
  }
  const update=(gid:string,patch:Partial<BuildGroup>)=>saveLocal({...data,groups:data.groups.map(g=>g.id===gid?{...g,...patch}:g)});
