@@ -190,6 +190,7 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
         renderer.render(scene, camera);
       });
     };
+    scene.userData.invalidate = invalidate;
     orbit.addEventListener("change", invalidate);
     const gizmo = new TransformControls(camera, renderer.domElement);
     gizmo.setMode(mode);
@@ -367,6 +368,7 @@ export default function AssemblyViewer({ projectId, materials, transforms, onTra
         partsRef.current = loaded;
         setParts(loaded);
         setErrors(failures);
+        (scene.userData.invalidate as (() => void) | undefined)?.();
         setSelected(loaded[0]?.id || "");
         selectedRef.current = loaded[0]?.id || "";
         if (loaded.length) {
