@@ -6,7 +6,7 @@ Open-source project and build-progress tracker for OpenHornet cockpit builds. OP
 
 1. Open [the OPM repository](https://github.com/DrKuchy/OpenHornet-Progression-Manager).
 2. Click **Fork** to create your own copy under your GitHub account.
-3. (Optional) Enable GitHub Pages for your fork with **Settings → Pages → GitHub Actions**. The included workflow deploys the `development` branch.
+3. Use the `development` branch as the source branch. If GitHub opens your fork on `main`, switch to `development` in the branch selector. Enable GitHub Pages with **Settings → Pages → GitHub Actions**; the included workflow deploys `development`.
 4. Open your deployed OPM instance, or run it locally.
 5. In **Settings**, enter the owner, repository and branch of your fork.
 6. Create a GitHub fine-grained personal access token for that repository. Grant **Contents: Read and write** and enter it in OPM.
